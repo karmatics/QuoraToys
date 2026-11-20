@@ -399,17 +399,6 @@ class QuoraInSituHUD {
       const dial = document.getElementById('qa-transient-cursor-dial');
       if (dial) dial.remove();
     }
-  flashKeyCommand(action) {
-      if (!this._commandPills || !this._commandPills[action]) return;
-      const card = this._commandPills[action];
-      card.style.background = '#00f2fe';
-      card.style.color = '#070a13';
-      setTimeout(() => {
-        card.style.background = '';
-        card.style.color = '';
-      }, 180);
-  }
-
   openDialAt(centerPt, curveRecord = null) {
       const curCurve = curveRecord || this.component.getActiveCurve();
       this.renderTransientCursorDial(this.component.hudDialLayer || this.component.svgSurface, centerPt, curCurve, {

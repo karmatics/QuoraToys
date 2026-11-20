@@ -563,6 +563,9 @@ class QuoraControlPanel {
       const saveBtn = this._btn('💾 Save', 'Save PNG file', (b) => c.copyCompositeToClipboard(b, 'native', true));
       const areaBtn = this._btn('📐 Export area', 'Drag a custom export crop on the canvas', () => c.toggleExportAreaMode());
       const imageBtn = this._btn('📁 Image', 'Add an image plate', () => this._fileInput.click());
+      const keyBgBtn = this._btn('🪄 Key BG', 'Hue-to-Alpha, Chroma Key & Soft-Edge Background Removal', () => {
+        if (typeof c.openMattingStudio === 'function') c.openMattingStudio();
+      });
       const layersBtn = this._btn('📑 Layers', 'Layer hierarchy', () => c.openLayerHierarchyDialog());
       const tunerBtn = this._btn('✨ Glow/Text', 'Typography, glow & export settings', () => c.openAestheticTunerDialog());
       const keysBtn = this._btn('⌨️ Keys', 'Key-in matrix HUD', () => {
@@ -572,7 +575,7 @@ class QuoraControlPanel {
       });
       const diffBtn = this._btn('🧩 Spot Diff', 'Open the Spot-the-Difference comparator', () => c.openSpotDiffWorkflow());
       const canvasCard = card('Canvas & Export',
-        rowOf(copyBtn, saveBtn, areaBtn), rowOf(imageBtn, layersBtn, tunerBtn), rowOf(keysBtn, diffBtn), this._fileInput);
+        rowOf(copyBtn, saveBtn, areaBtn), rowOf(imageBtn, keyBgBtn, layersBtn), rowOf(tunerBtn, keysBtn, diffBtn), this._fileInput);
 
       const hint = el('div', { className: 'qcp-hint' },
         'M = move whole entity • Alt+drag text = reshape that end • Delete = knot under cursor • P = this panel');

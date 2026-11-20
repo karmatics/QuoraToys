@@ -129,262 +129,263 @@ class QuoraAnnotationComponent {
   }
 
   build(container) {
-        this.initPreferences();
-        const st = this.stageState;
-        this.ensureFontLoaded(st.fontFamily);
-        const isHosted = Boolean(document.querySelector('.dr-nav-bar'));
+      this.initPreferences();
+      const st = this.stageState;
+      this.ensureFontLoaded(st.fontFamily);
+      const isHosted = Boolean(document.querySelector('.dr-nav-bar'));
 
-        const navBtn = (label, opts = {}, onClick) => {
-          const { primary, style, ...rest } = opts;
-          return makeElement('button', {
-            className: `dr-nav-btn ${primary ? 'primary' : ''}`,
-            style: { padding: '2px 8px', fontSize: '10.5px', ...style },
-            onclick: onClick,
-            ...rest
-          }, label);
-        };
+      const navBtn = (label, opts = {}, onClick) => {
+        const { primary, style, ...rest } = opts;
+        return makeElement('button', {
+          className: `dr-nav-btn ${primary ? 'primary' : ''}`,
+          style: { padding: '2px 8px', fontSize: '10.5px', ...style },
+          onclick: onClick,
+          ...rest
+        }, label);
+      };
 
-        const makeSegGroup = (labelText, buttons) => makeElement('div', {
-          style: {
-            display: 'inline-flex', alignItems: 'center', gap: '2px',
-            background: '#070a13', border: '1px solid #1e293b', borderRadius: '16px', padding: '2px'
-          }
-        }, [
-          labelText ? makeElement('span', { style: { fontSize: '9.5px', color: '#64748b', padding: '0 5px', fontWeight: 'bold' } }, labelText) : null,
-          ...buttons
-        ].filter(Boolean));
+      const makeSegGroup = (labelText, buttons) => makeElement('div', {
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: '2px',
+          background: '#070a13', border: '1px solid #1e293b', borderRadius: '16px', padding: '2px'
+        }
+      }, [
+        labelText ? makeElement('span', { style: { fontSize: '9.5px', color: '#64748b', padding: '0 5px', fontWeight: 'bold' } }, labelText) : null,
+        ...buttons
+      ].filter(Boolean));
 
-        const localFileInput = makeElement('input', {
-          type: 'file', accept: 'image/*', style: { display: 'none' },
-          onchange: (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-              const img = new Image();
-              img.onload = () => this.addNewImagePlate(img, 60, 60);
-              img.src = ev.target.result;
-            };
-            reader.readAsDataURL(f);
-          }
-        });
-        this._localFileInput = localFileInput;
+      const localFileInput = makeElement('input', {
+        type: 'file', accept: 'image/*', style: { display: 'none' },
+        onchange: (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => this.addNewImagePlate(img, 60, 60);
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(f);
+        }
+      });
+      this._localFileInput = localFileInput;
 
-        const header = makeElement('div', {
-          style: {
-            padding: '5px 10px', background: 'rgba(15, 23, 42, 0.96)', borderBottom: '1px solid #1e293b',
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', flexShrink: '0'
-          }
-        }, [
-          makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
-            makeElement('span', { style: { fontSize: '15px' } }, '🎨'),
-            makeElement('strong', { style: { fontSize: '12.5px', color: '#00f2fe' } }, 'QuoraToys Studio'),
-            makeElement('span', {
-              id: 'qa-status-pill',
-              style: { fontSize: '10px', background: 'rgba(0, 242, 254, 0.12)', color: '#94a3b8', padding: '2px 8px', borderRadius: '12px' }
-            }, 'Drag to draw • Pull points to bend • Click "Note…" or curve for text • Drop/Ctrl+V images')
-          ]),
-          makeElement('div', { style: { display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' } }, [
-            navBtn('❓ Guide', { style: { padding: '3px 9px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' }, title: 'Toggle Quick-Start Guide' }, () => this.toggleWelcomeOverlay()),
-            navBtn('✨ Clean UI', { style: { padding: '3px 9px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' }, title: 'Launch Clean Studio UI' }, () => {
-              if (typeof QuoraCleanStudioDialog !== 'undefined') QuoraCleanStudioDialog.open({ sourceComponent: this });
-            }),
-            navBtn('✨ Style & Settings', { style: { padding: '3px 9px', color: '#00f2fe', borderColor: 'rgba(0, 242, 254, 0.45)' }, title: 'Typography, glow & export settings' }, () => this.openAestheticTunerDialog()),
-            navBtn('📑 Layers', { style: { padding: '3px 8px', color: '#00e676', borderColor: 'rgba(0, 230, 118, 0.4)' } }, () => this.openLayerHierarchyDialog()),
-            navBtn('🧩 Spot Diff', { style: { padding: '3px 8px', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.4)' } }, () => this.openSpotDiffWorkflow()),
-            navBtn('📁 Image', { style: { padding: '3px 8px', color: '#cbd5e1' } }, () => this.imageManager.promptAddImageWorkflow(st, localFileInput)),
-            navBtn('📖 Docs', { style: { padding: '3px 8px', color: '#c084fc', borderColor: 'rgba(192, 132, 252, 0.45)' } }, () => {
-              if (globalThis._quoraToysAppInstance?.openDocsView) globalThis._quoraToysAppInstance.openDocsView('studio');
-              else window.open('documentation.html', '_blank');
-            }),
-            navBtn('📋 Copy PNG', { primary: true, style: { padding: '3px 10px', fontWeight: 'bold', background: '#238636', borderColor: '#2ea043' }, title: 'Copy PNG [Ctrl+C]' }, (e) => this.copyCompositeToClipboard(e.currentTarget, 'native', false)),
-            navBtn('💾', { style: { padding: '3px 7px', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.45)' }, title: 'Save PNG file' }, (e) => this.copyCompositeToClipboard(e.currentTarget, 'native', true))
-          ])
-        ]);
-
-        const setTool = (mode) => {
-          st.activeTool = mode;
-          this.toolBtns.curve?.classList.toggle('primary', mode === 'curve');
-          this.toolBtns.paint?.classList.toggle('primary', mode === 'paint');
-          this.brushControlsRibbon.style.display = mode === 'paint' ? 'flex' : 'none';
-          this.showKnotToast(mode === 'curve' ? '🪢 Curve Tool Active' : '🖌️ Paint / Eraser Active');
-        };
-
-        this.toolBtns = {
-          curve: navBtn('🪢 Curve', { primary: true }, () => setTool('curve')),
-          paint: navBtn('🖌️ Paint', { style: { color: '#f59e0b' } }, () => setTool('paint'))
-        };
-        this.styleBtns = {
-          classic: navBtn('🖋️ Ink', { primary: st.lineStyle !== 'neon', title: 'Solid ink stroke with crisp drop shadow' }, () => this.setLineStyle('classic')),
-          neon: navBtn('💡 Neon', { primary: st.lineStyle === 'neon', title: 'Luminous glowing plasma stroke' }, () => this.setLineStyle('neon'))
-        };
-
-        const curArrow = st.arrowMode || (st.hasArrow ? 'tip' : 'none');
-        this.arrowModeBtns = {};
-        [
-          ['none', 'Off', 'No arrowhead [A]'],
-          ['tip', '➔ Tip', 'Arrow at start [A]'],
-          ['tail', '⬅ Tail', 'Arrow at end [A]'],
-          ['both', '↔', 'Arrows at both ends [A]']
-        ].forEach(([id, lbl, title]) => {
-          this.arrowModeBtns[id] = navBtn(lbl, { primary: curArrow === id, style: { padding: '2px 7px', fontSize: '10px' }, title }, () => this.setArrowMode(id));
-        });
-
-        const curArrowStyle = st.arrowStyle || 'concave';
-        this.arrowStyleBtns = {};
-        [
-          ['concave', 'Swept', 'Classic swept concave arrowhead'],
-          ['architectural', 'Arch', 'Tight architectural drafting arrowhead'],
-          ['dot', '● Dot', 'Architectural leader dot termination']
-        ].forEach(([id, lbl, title]) => {
-          this.arrowStyleBtns[id] = navBtn(lbl, { primary: curArrowStyle === id, style: { padding: '2px 7px', fontSize: '10px' }, title }, () => this.setArrowStyle(id));
-        });
-
-        this.fontSizeBadge = makeElement('span', { style: { color: '#ffd700', fontWeight: 'bold', fontSize: '10px', minWidth: '30px', textAlign: 'center' } }, `${st.fontSize || 20}px`);
-        this.widthValueLbl = makeElement('span', { style: { color: '#00f2fe', fontWeight: 'bold', fontSize: '10px', minWidth: '34px', textAlign: 'center' } }, `${st.curveStrokeWidth || 3.2}px`);
-        this.loopBtn = navBtn('○ Loop', { style: { color: '#00f2fe' }, title: 'Toggle closed loop ring [L]' }, () => this.toggleLoopMode());
-
-        this.colorIndicatorDot = makeElement('span', {
-          style: {
-            width: '12px', height: '12px', borderRadius: '3px',
-            background: st.currentColor || '#00e676', display: 'inline-block',
-            border: '1px solid rgba(255,255,255,0.85)'
-          }
-        });
-        this.colorPickerBtn = makeElement('button', {
-          className: 'dr-nav-btn',
-          style: { padding: '2px 8px', fontSize: '10.5px', display: 'inline-flex', alignItems: 'center', gap: '5px', borderColor: 'rgba(0, 242, 254, 0.45)' },
-          title: 'Color Palette [Keys 1-6]',
-          onclick: (e) => this.launchColorPicker('curve', e.currentTarget)
-        }, [this.colorIndicatorDot, makeElement('span', { style: { fontWeight: '700' } }, 'Color')]);
-
-        const ribbon = makeElement('div', {
-          style: {
-            padding: '4px 10px', background: 'rgba(11, 17, 32, 0.98)', borderBottom: '1px solid #1e293b',
-            display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '10.5px', color: '#cbd5e1', flexShrink: '0'
-          }
-        }, [
-          makeSegGroup('', [this.toolBtns.curve, this.toolBtns.paint]),
-          makeSegGroup('Style:', [this.styleBtns.classic, this.styleBtns.neon]),
-          makeSegGroup('Arrow:', Object.values(this.arrowModeBtns)),
-          makeSegGroup('Tip:', Object.values(this.arrowStyleBtns)),
-          makeSegGroup('', [
-            navBtn('💬 Text', { title: 'Add or edit note [T or Enter]' }, () => this.triggerTextOnActiveOrCanvas()),
-            navBtn('A-', { style: { padding: '2px 6px', fontSize: '10px' }, title: 'Smaller text' }, () => this.adjustFontSize(-2)),
-            this.fontSizeBadge,
-            navBtn('A+', { style: { padding: '2px 6px', fontSize: '10px' }, title: 'Larger text' }, () => this.adjustFontSize(2))
-          ]),
-          makeSegGroup('Width:', [
-            navBtn('−', { style: { padding: '2px 6px', fontSize: '10px' } }, () => this.cycleStrokeWidth(-0.5)),
-            this.widthValueLbl,
-            navBtn('+', { style: { padding: '2px 6px', fontSize: '10px' } }, () => this.cycleStrokeWidth(0.5))
-          ]),
-          this.colorPickerBtn,
-          this.loopBtn,
-          navBtn('⇄ Flip', { style: { padding: '2px 7px', fontSize: '10px', color: '#ffd700' }, title: 'Swap arrow & text ends [X]' }, () => this.swapActiveCurveTerminals()),
-          navBtn('📏 Line', { style: { padding: '2px 7px', fontSize: '10px', color: '#38bdf8' }, title: 'Straighten curve into line [S]' }, () => this.executeKeyInCommand('straighten')),
-          navBtn('⌨️ Keys', { style: { padding: '2px 7px', color: '#94a3b8' } }, () => {
-            const h = document.getElementById('qa-keyin-matrix-hud');
-            if (h) h.style.display = h.style.display === 'none' ? 'flex' : 'none';
-            else this.setupKeyInMatrixHud();
+      const header = makeElement('div', {
+        style: {
+          padding: '5px 10px', background: 'rgba(15, 23, 42, 0.96)', borderBottom: '1px solid #1e293b',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', flexShrink: '0'
+        }
+      }, [
+        makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
+          makeElement('span', { style: { fontSize: '15px' } }, '🎨'),
+          makeElement('strong', { style: { fontSize: '12.5px', color: '#00f2fe' } }, 'QuoraToys Studio'),
+          makeElement('span', {
+            id: 'qa-status-pill',
+            style: { fontSize: '10px', background: 'rgba(0, 242, 254, 0.12)', color: '#94a3b8', padding: '2px 8px', borderRadius: '12px' }
+          }, 'Drag to draw • Pull points to bend • Click "Note…" or curve for text • Drop/Ctrl+V images')
+        ]),
+        makeElement('div', { style: { display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' } }, [
+          navBtn('❓ Guide', { style: { padding: '3px 9px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' }, title: 'Toggle Quick-Start Guide' }, () => this.toggleWelcomeOverlay()),
+          navBtn('✨ Clean UI', { style: { padding: '3px 9px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' }, title: 'Launch Clean Studio UI' }, () => {
+            if (typeof QuoraCleanStudioDialog !== 'undefined') QuoraCleanStudioDialog.open({ sourceComponent: this });
           }),
-          navBtn('↺ Undo', { style: { color: '#f59e0b', marginLeft: 'auto' } }, () => this.undoLastAnnotation())
-        ]);
-
-        const brushSizeLabel = makeElement('span', {}, `Size: ${st.brushSize}px`);
-        const softnessLabel = makeElement('span', {}, `Feather: ${st.brushSoftness}px`);
-        this.brushControlsRibbon = makeElement('div', {
-          style: {
-            padding: '5px 12px', background: 'rgba(24, 15, 30, 0.94)', borderBottom: '1px solid rgba(245, 158, 11, 0.25)',
-            display: 'none', alignItems: 'center', gap: '10px', fontSize: '11px', color: '#f8fafc', flexWrap: 'wrap', flexShrink: '0'
-          }
-        }, [
-          makeElement('strong', { style: { color: '#f59e0b' } }, 'Brush:'),
-          makeElement('select', {
-            style: { background: '#0d1117', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: '4px', padding: '2px 6px', fontSize: '10.5px', fontFamily: 'monospace', outline: 'none' },
-            onchange: (e) => { st.brushMode = e.target.value; }
-          }, [
-            makeElement('option', { value: 'freehand' }, '🖌️ Freehand Mask'),
-            makeElement('option', { value: 'erase' }, '🧹 Erase Image Alpha'),
-            makeElement('option', { value: 'rect' }, '◻ Rect Mask'),
-            makeElement('option', { value: 'oval' }, '⭕ Oval Mask')
-          ]),
-          makeElement('input', {
-            type: 'range', min: '8', max: '140', value: String(st.brushSize),
-            style: { width: '80px', accentColor: '#f59e0b', cursor: 'pointer' },
-            oninput: (e) => { st.brushSize = parseInt(e.target.value, 10); brushSizeLabel.textContent = `Size: ${st.brushSize}px`; }
+          navBtn('✨ Style & Settings', { style: { padding: '3px 9px', color: '#00f2fe', borderColor: 'rgba(0, 242, 254, 0.45)' }, title: 'Typography, glow & export settings' }, () => this.openAestheticTunerDialog()),
+          navBtn('📑 Layers', { style: { padding: '3px 8px', color: '#00e676', borderColor: 'rgba(0, 230, 118, 0.4)' } }, () => this.openLayerHierarchyDialog()),
+          navBtn('🧩 Spot Diff', { style: { padding: '3px 8px', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.4)' } }, () => this.openSpotDiffWorkflow()),
+          navBtn('🪄 Key BG', { style: { padding: '3px 8px', color: '#00e676', borderColor: 'rgba(0, 230, 118, 0.4)' }, title: 'Hue-to-Alpha, Chroma Key & Soft-Edge Background Removal' }, () => this.openMattingStudio()),
+          navBtn('📁 Image', { style: { padding: '3px 8px', color: '#cbd5e1' } }, () => this.imageManager.promptAddImageWorkflow(st, localFileInput)),
+          navBtn('📖 Docs', { style: { padding: '3px 8px', color: '#c084fc', borderColor: 'rgba(192, 132, 252, 0.45)' } }, () => {
+            if (globalThis._quoraToysAppInstance?.openDocsView) globalThis._quoraToysAppInstance.openDocsView('studio');
+            else window.open('documentation.html', '_blank');
           }),
-          brushSizeLabel,
-          makeElement('input', {
-            type: 'range', min: '0', max: '25', value: String(st.brushSoftness),
-            style: { width: '80px', accentColor: '#00f2fe', cursor: 'pointer' },
-            oninput: (e) => { st.brushSoftness = parseInt(e.target.value, 10); softnessLabel.textContent = `Feather: ${st.brushSoftness}px`; this.updateSvgBlurFilter(); }
-          }),
-          softnessLabel
-        ]);
+          navBtn('📋 Copy PNG', { primary: true, style: { padding: '3px 10px', fontWeight: 'bold', background: '#238636', borderColor: '#2ea043' }, title: 'Copy PNG [Ctrl+C]' }, (e) => this.copyCompositeToClipboard(e.currentTarget, 'native', false)),
+          navBtn('💾', { style: { padding: '3px 7px', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.45)' }, title: 'Save PNG file' }, (e) => this.copyCompositeToClipboard(e.currentTarget, 'native', true))
+        ])
+      ]);
 
-        this.sceneCanvas = makeElement('canvas', { style: { position: 'absolute', top: 0, left: 0, display: 'block', borderRadius: '4px' } });
-        this.svgDefs = makeElement('svg:defs');
-        this.diffSvgLayer = makeElement('svg:g', { className: 'qa-diff-tangents', style: { pointerEvents: 'none' } });
-        this.paintLayer = makeElement('svg:g', { className: 'qa-blockout-paint-layer', style: { pointerEvents: 'none' } });
-        this.glowLayer = makeElement('svg:g', { className: 'qa-glow-hover-layer', style: { pointerEvents: 'none' } });
-        this.shadowLayer = makeElement('svg:g', { className: 'qa-crisp-shadows', style: { pointerEvents: 'none' } });
-        this.strokeLayer = makeElement('svg:g', { className: 'qa-crisp-strokes', style: { pointerEvents: 'none' } });
-        this.textBadgesLayer = makeElement('svg:g', { className: 'qa-curve-attached-text' });
-        this.controlsLayer = makeElement('svg:g', { className: 'qa-interactive-controls' });
-        this.hudDialLayer = makeElement('svg:g', { className: 'qa-heads-up-dial-layer', style: { pointerEvents: 'auto' } });
+      const setTool = (mode) => {
+        st.activeTool = mode;
+        this.toolBtns.curve?.classList.toggle('primary', mode === 'curve');
+        this.toolBtns.paint?.classList.toggle('primary', mode === 'paint');
+        this.brushControlsRibbon.style.display = mode === 'paint' ? 'flex' : 'none';
+        this.showKnotToast(mode === 'curve' ? '🪢 Curve Tool Active' : '🖌️ Paint / Eraser Active');
+      };
 
-        this.svgSurface = makeElement('svg:svg', {
-          id: 'quora-vector-svg',
-          style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }
+      this.toolBtns = {
+        curve: navBtn('🪢 Curve', { primary: true }, () => setTool('curve')),
+        paint: navBtn('🖌️ Paint', { style: { color: '#f59e0b' } }, () => setTool('paint'))
+      };
+      this.styleBtns = {
+        classic: navBtn('🖋️ Ink', { primary: st.lineStyle !== 'neon', title: 'Solid ink stroke with crisp drop shadow' }, () => this.setLineStyle('classic')),
+        neon: navBtn('💡 Neon', { primary: st.lineStyle === 'neon', title: 'Luminous glowing plasma stroke' }, () => this.setLineStyle('neon'))
+      };
+
+      const curArrow = st.arrowMode || (st.hasArrow ? 'tip' : 'none');
+      this.arrowModeBtns = {};
+      [
+        ['none', 'Off', 'No arrowhead [A]'],
+        ['tip', '➔ Tip', 'Arrow at start [A]'],
+        ['tail', '⬅ Tail', 'Arrow at end [A]'],
+        ['both', '↔', 'Arrows at both ends [A]']
+      ].forEach(([id, lbl, title]) => {
+        this.arrowModeBtns[id] = navBtn(lbl, { primary: curArrow === id, style: { padding: '2px 7px', fontSize: '10px' }, title }, () => this.setArrowMode(id));
+      });
+
+      const curArrowStyle = st.arrowStyle || 'concave';
+      this.arrowStyleBtns = {};
+      [
+        ['concave', 'Swept', 'Classic swept concave arrowhead'],
+        ['architectural', 'Arch', 'Tight architectural drafting arrowhead'],
+        ['dot', '● Dot', 'Architectural leader dot termination']
+      ].forEach(([id, lbl, title]) => {
+        this.arrowStyleBtns[id] = navBtn(lbl, { primary: curArrowStyle === id, style: { padding: '2px 7px', fontSize: '10px' }, title }, () => this.setArrowStyle(id));
+      });
+
+      this.fontSizeBadge = makeElement('span', { style: { color: '#ffd700', fontWeight: 'bold', fontSize: '10px', minWidth: '30px', textAlign: 'center' } }, `${st.fontSize || 20}px`);
+      this.widthValueLbl = makeElement('span', { style: { color: '#00f2fe', fontWeight: 'bold', fontSize: '10px', minWidth: '34px', textAlign: 'center' } }, `${st.curveStrokeWidth || 3.2}px`);
+      this.loopBtn = navBtn('○ Loop', { style: { color: '#00f2fe' }, title: 'Toggle closed loop ring [L]' }, () => this.toggleLoopMode());
+
+      this.colorIndicatorDot = makeElement('span', {
+        style: {
+          width: '12px', height: '12px', borderRadius: '3px',
+          background: st.currentColor || '#00e676', display: 'inline-block',
+          border: '1px solid rgba(255,255,255,0.85)'
+        }
+      });
+      this.colorPickerBtn = makeElement('button', {
+        className: 'dr-nav-btn',
+        style: { padding: '2px 8px', fontSize: '10.5px', display: 'inline-flex', alignItems: 'center', gap: '5px', borderColor: 'rgba(0, 242, 254, 0.45)' },
+        title: 'Color Palette [Keys 1-6]',
+        onclick: (e) => this.launchColorPicker('curve', e.currentTarget)
+      }, [this.colorIndicatorDot, makeElement('span', { style: { fontWeight: '700' } }, 'Color')]);
+
+      const ribbon = makeElement('div', {
+        style: {
+          padding: '4px 10px', background: 'rgba(11, 17, 32, 0.98)', borderBottom: '1px solid #1e293b',
+          display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '10.5px', color: '#cbd5e1', flexShrink: '0'
+        }
+      }, [
+        makeSegGroup('', [this.toolBtns.curve, this.toolBtns.paint]),
+        makeSegGroup('Style:', [this.styleBtns.classic, this.styleBtns.neon]),
+        makeSegGroup('Arrow:', Object.values(this.arrowModeBtns)),
+        makeSegGroup('Tip:', Object.values(this.arrowStyleBtns)),
+        makeSegGroup('', [
+          navBtn('💬 Text', { title: 'Add or edit note [T or Enter]' }, () => this.triggerTextOnActiveOrCanvas()),
+          navBtn('A-', { style: { padding: '2px 6px', fontSize: '10px' }, title: 'Smaller text' }, () => this.adjustFontSize(-2)),
+          this.fontSizeBadge,
+          navBtn('A+', { style: { padding: '2px 6px', fontSize: '10px' }, title: 'Larger text' }, () => this.adjustFontSize(2))
+        ]),
+        makeSegGroup('Width:', [
+          navBtn('−', { style: { padding: '2px 6px', fontSize: '10px' } }, () => this.cycleStrokeWidth(-0.5)),
+          this.widthValueLbl,
+          navBtn('+', { style: { padding: '2px 6px', fontSize: '10px' } }, () => this.cycleStrokeWidth(0.5))
+        ]),
+        this.colorPickerBtn,
+        this.loopBtn,
+        navBtn('⇄ Flip', { style: { padding: '2px 7px', fontSize: '10px', color: '#ffd700' }, title: 'Swap arrow & text ends [X]' }, () => this.swapActiveCurveTerminals()),
+        navBtn('📏 Line', { style: { padding: '2px 7px', fontSize: '10px', color: '#38bdf8' }, title: 'Straighten curve into line [S]' }, () => this.executeKeyInCommand('straighten')),
+        navBtn('⌨️ Keys', { style: { padding: '2px 7px', color: '#94a3b8' } }, () => {
+          const h = document.getElementById('qa-keyin-matrix-hud');
+          if (h) h.style.display = h.style.display === 'none' ? 'flex' : 'none';
+          else this.setupKeyInMatrixHud();
+        }),
+        navBtn('↺ Undo', { style: { color: '#f59e0b', marginLeft: 'auto' } }, () => this.undoLastAnnotation())
+      ]);
+
+      const brushSizeLabel = makeElement('span', {}, `Size: ${st.brushSize}px`);
+      const softnessLabel = makeElement('span', {}, `Feather: ${st.brushSoftness}px`);
+      this.brushControlsRibbon = makeElement('div', {
+        style: {
+          padding: '5px 12px', background: 'rgba(24, 15, 30, 0.94)', borderBottom: '1px solid rgba(245, 158, 11, 0.25)',
+          display: 'none', alignItems: 'center', gap: '10px', fontSize: '11px', color: '#f8fafc', flexWrap: 'wrap', flexShrink: '0'
+        }
+      }, [
+        makeElement('strong', { style: { color: '#f59e0b' } }, 'Brush:'),
+        makeElement('select', {
+          style: { background: '#0d1117', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.4)', borderRadius: '4px', padding: '2px 6px', fontSize: '10.5px', fontFamily: 'monospace', outline: 'none' },
+          onchange: (e) => { st.brushMode = e.target.value; }
         }, [
-          this.svgDefs, this.diffSvgLayer, this.paintLayer, this.glowLayer, this.shadowLayer,
-          this.strokeLayer, this.textBadgesLayer, this.controlsLayer, this.hudDialLayer
-        ]);
-        this.updateSvgBlurFilter();
+          makeElement('option', { value: 'freehand' }, '🖌️ Freehand Mask'),
+          makeElement('option', { value: 'erase' }, '🧹 Erase Image Alpha'),
+          makeElement('option', { value: 'rect' }, '◻ Rect Mask'),
+          makeElement('option', { value: 'oval' }, '⭕ Oval Mask')
+        ]),
+        makeElement('input', {
+          type: 'range', min: '8', max: '140', value: String(st.brushSize),
+          style: { width: '80px', accentColor: '#f59e0b', cursor: 'pointer' },
+          oninput: (e) => { st.brushSize = parseInt(e.target.value, 10); brushSizeLabel.textContent = `Size: ${st.brushSize}px`; }
+        }),
+        brushSizeLabel,
+        makeElement('input', {
+          type: 'range', min: '0', max: '25', value: String(st.brushSoftness),
+          style: { width: '80px', accentColor: '#00f2fe', cursor: 'pointer' },
+          oninput: (e) => { st.brushSoftness = parseInt(e.target.value, 10); softnessLabel.textContent = `Feather: ${st.brushSoftness}px`; this.updateSvgBlurFilter(); }
+        }),
+        softnessLabel
+      ]);
 
-        this.stageBox = makeElement('div', {
-          id: 'quora-composite-stage',
-          style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'transparent', overflow: 'visible' }
-        }, [this.sceneCanvas, this.svgSurface]);
-        this.setupEdgePullHandles();
+      this.sceneCanvas = makeElement('canvas', { style: { position: 'absolute', top: 0, left: 0, display: 'block', borderRadius: '4px' } });
+      this.svgDefs = makeElement('svg:defs');
+      this.diffSvgLayer = makeElement('svg:g', { className: 'qa-diff-tangents', style: { pointerEvents: 'none' } });
+      this.paintLayer = makeElement('svg:g', { className: 'qa-blockout-paint-layer', style: { pointerEvents: 'none' } });
+      this.glowLayer = makeElement('svg:g', { className: 'qa-glow-hover-layer', style: { pointerEvents: 'none' } });
+      this.shadowLayer = makeElement('svg:g', { className: 'qa-crisp-shadows', style: { pointerEvents: 'none' } });
+      this.strokeLayer = makeElement('svg:g', { className: 'qa-crisp-strokes', style: { pointerEvents: 'none' } });
+      this.textBadgesLayer = makeElement('svg:g', { className: 'qa-curve-attached-text' });
+      this.controlsLayer = makeElement('svg:g', { className: 'qa-interactive-controls' });
+      this.hudDialLayer = makeElement('svg:g', { className: 'qa-heads-up-dial-layer', style: { pointerEvents: 'auto' } });
 
-        this.zoomScaffold = makeElement('div', {
-          style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', transformOrigin: '0 0' }
-        }, [this.stageBox]);
+      this.svgSurface = makeElement('svg:svg', {
+        id: 'quora-vector-svg',
+        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'auto' }
+      }, [
+        this.svgDefs, this.diffSvgLayer, this.paintLayer, this.glowLayer, this.shadowLayer,
+        this.strokeLayer, this.textBadgesLayer, this.controlsLayer, this.hudDialLayer
+      ]);
+      this.updateSvgBlurFilter();
 
-        this._welcomeOverlay = this._buildWelcomeOverlay();
+      this.stageBox = makeElement('div', {
+        id: 'quora-composite-stage',
+        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'transparent', overflow: 'visible' }
+      }, [this.sceneCanvas, this.svgSurface]);
+      this.setupEdgePullHandles();
 
-        this.viewport = makeElement('div', {
-          style: {
-            position: 'relative', width: '100%', flex: '1', minHeight: '0', overflow: 'hidden',
-            background: 'radial-gradient(circle at 50% 25%, #151e33 0%, #0b0f19 100%)', display: 'block', padding: '0', boxSizing: 'border-box'
-          }
-        }, [this.zoomScaffold, this._welcomeOverlay]);
+      this.zoomScaffold = makeElement('div', {
+        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', transformOrigin: '0 0' }
+      }, [this.stageBox]);
 
-        this.viewport.addEventListener('mousedown', (e) => {
-          if (!e.target.closest('.qa-welcome-action-btn')) {
-            this._forceShowWelcome = false;
-            this._welcomeDismissed = true;
-            this._syncWelcomeOverlay();
-          }
-        }, true);
+      this._welcomeOverlay = this._buildWelcomeOverlay();
 
-        const wrap = makeElement('div', {
-          style: {
-            background: '#070a13', border: isHosted ? '1px solid #1e293b' : 'none',
-            borderRadius: isHosted ? '8px' : '0', overflow: 'hidden', boxShadow: '0 16px 40px rgba(0,0,0,0.65)',
-            display: 'flex', flexDirection: 'column', fontFamily: 'monospace', width: '100%',
-            height: isHosted ? 'calc(100vh - 68px)' : '100vh', minHeight: '540px', margin: '0', boxSizing: 'border-box'
-          }
-        }, [localFileInput, header, ribbon, this.brushControlsRibbon, this.viewport]);
+      this.viewport = makeElement('div', {
+        style: {
+          position: 'relative', width: '100%', flex: '1', minHeight: '0', overflow: 'hidden',
+          background: 'radial-gradient(circle at 50% 25%, #151e33 0%, #0b0f19 100%)', display: 'block', padding: '0', boxSizing: 'border-box'
+        }
+      }, [this.zoomScaffold, this._welcomeOverlay]);
 
-        this.setupInteractions();
-        this.setupZoomWheel();
-        this.setupPasteAndDropListener();
-        this.renderStage();
-        container.appendChild(wrap);
-      }
+      this.viewport.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('.qa-welcome-action-btn')) {
+          this._forceShowWelcome = false;
+          this._welcomeDismissed = true;
+          this._syncWelcomeOverlay();
+        }
+      }, true);
+
+      const wrap = makeElement('div', {
+        style: {
+          background: '#070a13', border: isHosted ? '1px solid #1e293b' : 'none',
+          borderRadius: isHosted ? '8px' : '0', overflow: 'hidden', boxShadow: '0 16px 40px rgba(0,0,0,0.65)',
+          display: 'flex', flexDirection: 'column', fontFamily: 'monospace', width: '100%',
+          height: isHosted ? 'calc(100vh - 68px)' : '100vh', minHeight: '540px', margin: '0', boxSizing: 'border-box'
+        }
+      }, [localFileInput, header, ribbon, this.brushControlsRibbon, this.viewport]);
+
+      this.setupInteractions();
+      this.setupZoomWheel();
+      this.setupPasteAndDropListener();
+      this.renderStage();
+      container.appendChild(wrap);
+    }
   updateSvgBlurFilter() {
       if (typeof applyCss === 'function') {
         applyCss(`
@@ -507,56 +508,6 @@ class QuoraAnnotationComponent {
       return this.imageManager.computeBounds(this.stageState);
   }
   // ── Multi-Point Curve: Dynamic Relaxation of Prior Chain & Dashed Lead ──
-  updatePenTentativeSpline(mousePt) {
-    if (!this._penNodes || this._penNodes.length === 0) return;
-
-    const committedVerts = this._penNodes.map(pt => new BezierVertex(pt.slice()));
-    const tentativeVert = new BezierVertex(mousePt.slice());
-    tentativeVert.isTentative = true;
-    const allVerts = [...committedVerts, tentativeVert];
-
-    if (typeof UpdateControlPoints !== 'undefined') {
-      UpdateControlPoints.run(allVerts, 6);
-    }
-
-    const beziers = this.verticesToBeziers(allVerts);
-    if (!beziers || beziers.length === 0) return;
-
-    const k = committedVerts.length - 1;
-    let dSolid = '';
-    if (k > 0) {
-      dSolid = 'M ' + beziers[0][0].join(' ');
-      for (let i = 0; i < k; i++) {
-        const [start, cp1, cp2, end] = beziers[i];
-        dSolid += ` C ${cp1.join(' ')}, ${cp2.join(' ')}, ${end.join(' ')}`;
-      }
-    }
-
-    const lastSeg = beziers[k];
-    const dDashed = `M ${lastSeg[0].join(' ')} C ${lastSeg[1].join(' ')}, ${lastSeg[2].join(' ')}, ${lastSeg[3].join(' ')}`;
-
-    if (!this.svgSurface._penSolidPreview) {
-      this.svgSurface._penSolidPreview = makeElement('svg:path', {
-        stroke: this.stageState.currentColor,
-        'stroke-width': String(this.stageState.curveStrokeWidth || 3.2),
-        fill: 'none', style: { pointerEvents: 'none' }
-      });
-      this.strokeLayer.appendChild(this.svgSurface._penSolidPreview);
-    }
-    this.svgSurface._penSolidPreview.setAttribute('d', dSolid);
-
-    if (!this.svgSurface._penDashedPreview) {
-      this.svgSurface._penDashedPreview = makeElement('svg:path', {
-        stroke: this.stageState.currentColor,
-        'stroke-width': String(this.stageState.curveStrokeWidth || 3.2),
-        'stroke-dasharray': '5,4',
-        fill: 'none', style: { pointerEvents: 'none' }
-      });
-      this.strokeLayer.appendChild(this.svgSurface._penDashedPreview);
-    }
-    this.svgSurface._penDashedPreview.setAttribute('d', dDashed);
-  }
-
   commitPenNodes() {
     if (!this._penNodes || this._penNodes.length < 2) {
       this.cancelPenNodes();
@@ -741,47 +692,6 @@ class QuoraAnnotationComponent {
   findNearestCurveAtPoint(mousePt, maxDist = 28) {
       return StudioGeometry.findNearestCurveHit(this.stageState.annotations, mousePt, maxDist);
     }
-  updateSpatialHover(mousePt) {
-    // Completely inhibit spatial hover and glow when any drag or drawing action is active
-    if (this.isInteracting() || (this._penNodes && this._penNodes.length > 0)) {
-      this.clearHoverHighlight();
-      return;
-    }
-
-    const hit = this.findNearestCurveAtPoint(mousePt, this._hoveredCurve ? 36 : 24);
-
-    if (hit) {
-      if (this._hoveredCurve !== hit.ann) {
-        this.clearHoverHighlight();
-        this._hoveredCurve = hit.ann;
-        this.applyCurveGlow(hit.ann);
-
-        // Only display hover control points if this curve is not already in full active edit mode
-        if (this.stageState.selectedItem !== hit.ann) {
-          this.renderEphemeralKnotHandles(hit.ann);
-        }
-      }
-    } else {
-      this.clearHoverHighlight();
-    }
-  }
-  applyCurveGlow(ann) {
-      if (!ann || !ann.elements?.[1]) return;
-      const d = ann.elements[1].getAttribute('d');
-      if (!d) return;
-
-      let glow = document.getElementById('qa-active-hover-glow');
-      if (!glow) {
-        glow = makeElement('svg:path', {
-          id: 'qa-active-hover-glow', fill: 'none', stroke: 'rgba(0, 242, 254, 0.18)',
-          'stroke-width': '14', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-          style: { pointerEvents: 'none', filter: 'drop-shadow(0 0 8px rgba(0, 242, 254, 0.35))' }
-        });
-        this.glowLayer.appendChild(glow);
-      }
-      glow.setAttribute('d', d);
-  }
-
   clearHoverHighlight() {
     this.gestureMachine.clearHoverHighlight();
   }
@@ -1117,19 +1027,6 @@ class QuoraAnnotationComponent {
       }
     });
   }
-  renderPenNodesMarkers() {
-    this.controlsLayer.querySelectorAll('.qa-pen-active-anchor').forEach(el => el.remove());
-    if (!this._penNodes) return;
-    this._penNodes.forEach((pt, i) => {
-      this.controlsLayer.appendChild(makeElement('svg:circle', {
-        className: 'qa-pen-active-anchor',
-        cx: pt[0], cy: pt[1], r: '4.5',
-        fill: i === 0 ? '#ffd700' : '#00e676', stroke: '#ffffff', 'stroke-width': '1.5',
-        style: { pointerEvents: 'none' }
-      }));
-    });
-  }
-
   showClutchHandRestBadge(tipPt) {
       if (!this.inSituHud) this.inSituHud = new QuoraInSituHUD(this);
       const curve = this.getActiveCurve();
@@ -1209,23 +1106,6 @@ class QuoraAnnotationComponent {
     toast.style.opacity = '1';
     if (this._toastTimer) clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 1600);
-  }
-
-  showMetaHelpOverlay() {
-    this.hideMetaHelpOverlay();
-    const g = makeElement('svg:g', { id: 'qa-meta-help-layer', style: { pointerEvents: 'none' } });
-    const tf = this.computeAutoBounds();
-    const midX = tf.totalW / 2;
-    const midY = tf.totalH / 2;
-
-    this.drawCalloutLeader(midX - 100, midY, ['🪢 Drawstring Drag-Lead', 'Drag past circle to pull curve'], { direction: 'left' });
-    this.drawCalloutLeader(midX + 70, midY - 60, ['⏸️ Hand-Rest Clutch', 'Hold Ctrl to pause & rest hand'], { direction: 'right' });
-    this.controlsLayer.appendChild(g);
-  }
-
-  hideMetaHelpOverlay() {
-    const el = document.getElementById('qa-meta-help-layer');
-    if (el) el.remove();
   }
 
   undoLastAnnotation() {
@@ -1336,18 +1216,6 @@ class QuoraAnnotationComponent {
       if (!this.textManager) this.textManager = new QuoraTextManager(this);
       this.textManager.renderDirectTextBadgeSvg(ann, this.textBadgesLayer, this.stageState);
   }
-
-  renderImagePlateControls() {
-      if (!this.imageManager) this.imageManager = new QuoraImageManager(this);
-      this.imageManager.renderControls(this.controlsLayer, this.stageState);
-    }
-
-  loadDefaultDemo() {
-      // Initialized as clean responsive drawing stage; no clunky demo canvas plate required
-      this.stageState.placedImages = [];
-      this.stageState.activeImage = null;
-      this.renderStage();
-    }
 
   setupZoomWheel() {
     const st = this.stageState;
@@ -1466,112 +1334,6 @@ class QuoraAnnotationComponent {
   copyCompositeToClipboard(btn, preset = 'native', downloadOnly = false) {
       this.exportManager.copyCompositeToClipboard(btn, preset, downloadOnly);
     }
-  renderKeyInMatrixRows() {
-      if (!this._keyInPillsContainer) return;
-      this._keyInPillsContainer.innerHTML = '';
-
-      const commands = [
-        { key: 'H (Hold)', label: 'Meta Vector Help', desc: 'Hold H anytime to see on-screen arrowheads and bracket callouts explaining all controls', action: 'meta_help' },
-        { key: 'Ctrl (Hold)', label: 'Clutch / Rest Hand', desc: 'Freeze curve growth to tune drawstring radius R, or release mouse to rest hand without breaking curve', action: 'clutch_rest' },
-        { key: 'Space', label: 'Draw ↔ Tweak Mode', desc: 'Toggle between drawing new curves and selecting/tweaking existing knots or difference lenses', action: 'toggle_tool' },
-        { key: 'Tab', label: 'Next Knot on Curve', desc: 'Advance active knot selection forward along the curve (Shift+Tab moves backward)', action: 'next_knot' },
-        { key: 'A', label: 'Toggle Arrowhead', desc: 'Add or remove the concave arrowhead on the active curve terminal or upcoming strokes', action: 'toggle_arrow' },
-        { key: 'T', label: 'Attach / Edit Text', desc: 'Focus the text editor at the curve terminal to type or update callout text immediately', action: 'edit_text' },
-        { key: 'X', label: 'Swap Terminals', desc: 'Instantly reverse endpoints: move arrowhead to opposite end and flip the text bracket', action: 'swap_ends' },
-        { key: 'Click (Dot)', label: 'Midpoint Knot Split', desc: 'Clicking the stationary midpoint dot on any segment bisects it at t=0.5 with a new knot', action: 'split_point' },
-        { key: '➕ / +', label: 'Add Knot to Segment', desc: 'Insert an on-curve knot on the active segment without altering overall curve shape', action: 'add_point' },
-        { key: 'Right-Click', label: 'Delete Knot', desc: 'Right-clicking any knot handle deletes that point and re-relaxes the curve smoothly', action: 'delete_knot' },
-        { key: 'Del', label: 'Delete Knot / Curve', desc: 'Deletes the active knot first; once 2 endpoints remain, deletes the entire curve assembly', action: 'delete_curve' },
-        { key: 'C', label: 'Toggle Cusp (45°)', desc: 'Breaks continuous tangency into a sharp 45° corner/cusp at the active knot', action: 'toggle_cusp' },
-        { key: 'B', label: 'Cycle Balance (0.5/1.5)', desc: 'Cycles handle length ratio balance between 0.5, 1.5, and 1.0', action: 'cycle_balance' },
-        { key: '[ / ]', label: 'Step Tangent Angle', desc: 'Rotates outbound tangent angle by ±10° with magnetic snapping to natural baseline', action: 'tune_tangent' },
-        { key: '+ / -', label: 'Tune Curvature (C)', desc: 'Increases or decreases curvature tension C in increments of 0.15', action: 'tune_curvature' },
-        { key: 'S', label: 'Straighten to Line', desc: 'Collapses curve by removing all intermediate knots, making a direct straight arrow', action: 'straighten' },
-        { key: 'R', label: 'Reset Knot Constraints', desc: 'Resets active knot constraints back to default relaxed state (0 offset, C=1, B=1)', action: 'reset_knot' },
-        { key: 'W', label: 'Wipe All Constraints', desc: 'Wipes all custom constraints across all knots on the selected curve', action: 'wipe_curve' }
-      ];
-
-      this._keyInCommandElements = {};
-
-      commands.forEach(cmd => {
-        const card = makeElement('div', {
-          className: 'qa-keyin-row',
-          'data-action': cmd.action,
-          style: {
-            display: 'flex', flexDirection: 'column', gap: '2px',
-            padding: '4px 6px', borderRadius: '4px', cursor: 'pointer',
-            background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.06)',
-            transition: 'all 0.12s ease'
-          },
-          title: `Click or press ${cmd.key} to execute`,
-          onclick: (e) => {
-            e.stopPropagation();
-            if (cmd.action === 'toggle_arrow') this.toggleArrowhead();
-            else if (cmd.action === 'edit_text') this.triggerTextOnActiveOrCanvas();
-            else if (cmd.action === 'swap_ends') this.swapActiveCurveTerminals();
-            else if (cmd.action === 'add_point') this.addKnotToActiveCurve();
-            else this.executeKeyInCommand(cmd.action);
-          }
-        });
-
-        const topRow = makeElement('div', {
-          style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' }
-        }, [
-          makeElement('span', { style: { color: '#cbd5e1', fontSize: '10.5px' } }, cmd.label),
-          makeElement('span', {
-            style: {
-              background: 'rgba(0, 242, 254, 0.15)', color: '#00f2fe', border: '1px solid rgba(0, 242, 254, 0.35)',
-              borderRadius: '4px', padding: '1px 5px', fontSize: '10px', fontWeight: 'bold', minWidth: '42px', textAlign: 'center'
-            }
-          }, cmd.key)
-        ]);
-
-        card.appendChild(topRow);
-
-        if (this._hudShowDetails) {
-          const descRow = makeElement('div', {
-            style: { fontSize: '9.5px', color: '#94a3b8', lineHeight: '1.3', marginTop: '2px', paddingLeft: '2px' }
-          }, cmd.desc);
-          card.appendChild(descRow);
-        }
-
-        card.addEventListener('mouseenter', () => { card.style.background = 'rgba(0, 242, 254, 0.12)'; });
-        card.addEventListener('mouseleave', () => { card.style.background = 'rgba(255, 255, 255, 0.02)'; });
-
-        this._keyInCommandElements[cmd.action] = card;
-        this._keyInPillsContainer.appendChild(card);
-      });
-
-      this.updateDynamicKeyInHUD();
-    }
-
-  renderInSituCursorReticle(screenPt, dirAngle, tension = 1.0) {
-      let reticle = document.getElementById('qa-cursor-reticle-overlay');
-      if (!reticle) {
-        reticle = makeElement('svg:g', {
-          id: 'qa-cursor-reticle-overlay',
-          style: { pointerEvents: 'none', transition: 'opacity 0.1s ease' }
-        });
-        this.controlsLayer.appendChild(reticle);
-      }
-
-      const radius = 20 * tension;
-      const endX = screenPt[0] + Math.cos(dirAngle) * (radius + 12);
-      const endY = screenPt[1] + Math.sin(dirAngle) * (radius + 12);
-
-      reticle.innerHTML = `
-        <circle cx="${screenPt[0]}" cy="${screenPt[1]}" r="${radius}" fill="none" stroke="rgba(0, 242, 254, 0.4)" stroke-width="1.2" stroke-dasharray="2,3" />
-        <line x1="${screenPt[0]}" y1="${screenPt[1]}" x2="${endX}" y2="${endY}" stroke="#00f2fe" stroke-width="2" stroke-linecap="round" />
-        <circle cx="${endX}" cy="${endY}" r="3" fill="#00f2fe" />
-      `;
-      reticle.style.display = 'block';
-  }
-
-  hideInSituCursorReticle() {
-      const reticle = document.getElementById('qa-cursor-reticle-overlay');
-      if (reticle) reticle.style.display = 'none';
-  }
-
   hitTestImagePlate(pt) {
       if (!this.imageManager) this.imageManager = new QuoraImageManager(this);
       return this.imageManager.hitTest(this.stageState, pt);
@@ -1823,29 +1585,6 @@ class QuoraAnnotationComponent {
       }
     }
 
-  commitCircleCallout(p1, p2) {
-    const cx = Math.round((p1[0] + p2[0]) / 2), cy = Math.round((p1[1] + p2[1]) / 2);
-    const rx = Math.round(Math.abs(p2[0] - p1[0]) / 2), ry = Math.round(Math.abs(p2[1] - p1[1]) / 2);
-    if (rx < 4 || ry < 4) return;
-    this._commitShapeCallout(
-      'ellipse', { cx, cy, rx, ry },
-      { id: 'callout_' + Date.now(), type: 'circle_callout', cx, cy, rx, ry },
-      r => [r.cx + r.rx, r.cy],
-      '⭕ Highlight Ring placed • Double-click to add label'
-    );
-  }
-
-  commitBoxCallout(p1, p2) {
-    const x = Math.round(Math.min(p1[0], p2[0])), y = Math.round(Math.min(p1[1], p2[1]));
-    const w = Math.round(Math.abs(p2[0] - p1[0])), h = Math.round(Math.abs(p2[1] - p1[1]));
-    if (w < 6 || h < 6) return;
-    this._commitShapeCallout(
-      'rect', { x, y, width: w, height: h, rx: '6' },
-      { id: 'frame_' + Date.now(), type: 'box_callout', x, y, w, h },
-      r => [r.x + r.w, r.y + r.h / 2],
-      '◻ Frame Box placed • Double-click to add label'
-    );
-  }
   toggleLoopMode() {
       const curve = this.getActiveCurve();
       if (!curve) {
@@ -1891,9 +1630,6 @@ class QuoraAnnotationComponent {
       }
       if (this.widthValueLbl) this.widthValueLbl.textContent = `${nextW}px`;
       this.showKnotToast(`Stroke Width: ${nextW}px`);
-    }
-  toggleLineStyle() {
-      this.setLineStyle((this.stageState.lineStyle || 'classic') === 'classic' ? 'neon' : 'classic');
     }
   updatePaletteHighlight() {
       const cur = (this.stageState.currentColor || '#00e676').toLowerCase();
@@ -1959,17 +1695,6 @@ class QuoraAnnotationComponent {
       this.renderStage();
       this.updateDynamicKeyInHUD();
       QuoraLogger.getInstance().log('gestures', 4, 'Cleared all selections');
-    }
-
-  toggleCadStrokeMode() {
-      this.stageState.cadStrokeMode = !this.stageState.cadStrokeMode;
-      if (this.cadStrokeBtn) {
-        this.cadStrokeBtn.textContent = this.stageState.cadStrokeMode ? '📐 CAD Stroke: ON' : '📐 CAD Stroke: OFF';
-        this.cadStrokeBtn.classList.toggle('primary', !!this.stageState.cadStrokeMode);
-      }
-      this.applyViewportTransform();
-      this.showKnotToast(this.stageState.cadStrokeMode ? '📐 CAD Zoom Mode: Lines stay constant screen thickness' : '🔍 Scaling Zoom Mode: Lines scale with canvas');
-      QuoraLogger.getInstance().log('knots', 3, `CAD Zoom Stroke Mode: ${this.stageState.cadStrokeMode}`);
     }
 
   initPreferences() {
@@ -2042,9 +1767,6 @@ class QuoraAnnotationComponent {
       this.stageState.paintTetherLength = p.paintTetherLength !== undefined ? p.paintTetherLength : 12;
       this.stageState.canvasBgColor = p.canvasBgColor;
       this.stageState.exportRect = this.stageState.exportRect || null;
-    }
-  openPreferencesDialog() {
-      this.openAestheticTunerDialog();
     }
   savePreferences() {
       try {
@@ -2505,86 +2227,6 @@ class QuoraAnnotationComponent {
       return true;
     }
 
-  _commitShapeCallout(tag, attrs, recordBase, anchorPt, toastMsg) {
-      const st = this.stageState;
-      const p = st.prefs || {};
-      const col = st.currentColor || '#00e676';
-      const strokeW = st.curveStrokeWidth || 3.2;
-      const lineStyle = st.lineStyle || p.lineStyle || 'classic';
-      const isNeon = lineStyle === 'neon';
-      const z = st.cadStrokeMode ? (st.zoom || 1.0) : 1.0;
-      const glowPad = p.curveGlowWidth !== undefined ? p.curveGlowWidth : 10.0;
-      const glowOp = p.curveGlowOpacity !== undefined ? p.curveGlowOpacity : 0.90;
-
-      const shadowAttrs = { ...attrs };
-      if (tag === 'ellipse') { shadowAttrs.cx += 2; shadowAttrs.cy += 2; }
-      else { shadowAttrs.x += 2; shadowAttrs.y += 2; }
-
-      const shadow = makeElement(`svg:${tag}`, {
-        ...shadowAttrs, fill: 'none', stroke: 'rgba(10, 15, 25, 0.95)', 'stroke-width': String((strokeW + 2.3) / z),
-        style: { display: isNeon ? 'none' : 'block' }
-      });
-      const glow = makeElement(`svg:${tag}`, {
-        ...attrs, fill: 'none', stroke: col, 'stroke-width': String((strokeW + glowPad) / z),
-        style: { display: isNeon ? 'block' : 'none', filter: 'url(#qa-neon-glow)', opacity: String(glowOp) }
-      });
-      const fg = makeElement(`svg:${tag}`, {
-        ...attrs,
-        fill: 'rgba(0, 242, 254, 0.05)',
-        stroke: isNeon ? this.strokeManager.getLuminousCoreColor(col) : col,
-        'stroke-width': String((isNeon ? Math.max(2.0, strokeW * 0.78) : strokeW) / z),
-        className: 'qa-selectable-callout',
-        style: { cursor: 'move', pointerEvents: 'all', ...(isNeon ? { filter: 'url(#qa-neon-core)' } : {}) },
-        title: 'Click to select • Drag to reposition • Double-click to add text label'
-      });
-
-      this.shadowLayer.appendChild(shadow);
-      this.glowLayer.appendChild(glow);
-      this.strokeLayer.appendChild(fg);
-
-      const record = { ...recordBase, color: col, strokeWidth: strokeW, lineStyle, elements: [shadow, fg, glow], text: '' };
-      const xKey = tag === 'ellipse' ? 'cx' : 'x';
-      const yKey = tag === 'ellipse' ? 'cy' : 'y';
-
-      fg.addEventListener('mousedown', (e) => {
-        if (e.button === 2) return;
-        e.stopPropagation();
-        this.selectItem(record);
-        const sX = e.clientX, sY = e.clientY;
-        const origX = record[xKey], origY = record[yKey];
-
-        const onMove = (ev) => {
-          const curZ = st.zoom || 1.0;
-          const nx = Math.round(origX + (ev.clientX - sX) / curZ);
-          const ny = Math.round(origY + (ev.clientY - sY) / curZ);
-          record[xKey] = nx;
-          record[yKey] = ny;
-          shadow.setAttribute(xKey, nx + 2);
-          shadow.setAttribute(yKey, ny + 2);
-          glow.setAttribute(xKey, nx);
-          glow.setAttribute(yKey, ny);
-          fg.setAttribute(xKey, nx);
-          fg.setAttribute(yKey, ny);
-        };
-        const onUp = () => {
-          window.removeEventListener('mousemove', onMove);
-          window.removeEventListener('mouseup', onUp);
-          this.renderStage();
-        };
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
-      });
-
-      fg.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        this.textManager.promptInlineTailText(record, anchorPt(record), 'right');
-      });
-
-      st.annotations.push(record);
-      this.selectItem(record);
-      this.renderStage();
-      this.showKnotToast(toastMsg);
-    }
   _removeAnnotationDom(ann) {
       if (!ann) return;
       (ann.elements || []).forEach(el => el?.remove?.());
@@ -2764,6 +2406,25 @@ class QuoraAnnotationComponent {
         }
         this._syncWelcomeOverlay();
       }
+
+  async openMattingStudio(targetPlate = null) {
+      const st = this.stageState;
+      const plate = targetPlate || st.activeImage || st.placedImages?.[0] || null;
+      if (typeof QuoraMattingStudio === 'undefined' && typeof LunoLoader !== 'undefined' && typeof LunoLoader.lazyLoad === 'function') {
+        this.showKnotToast('🪄 Loading AlphaChannelMagic Studio...');
+        await LunoLoader.lazyLoad([
+          '../AlphaChannelMagic/js/SimplifiedHSV.js',
+          '../AlphaChannelMagic/js/Interpolator.js',
+          '../AlphaChannelMagic/js/ColorToAlphaProcessor.js',
+          '../AlphaChannelMagic/js/QuoraMattingStudio.js'
+        ]);
+      }
+      if (typeof QuoraMattingStudio !== 'undefined') {
+        QuoraMattingStudio.open({ initialImage: plate?.img || null, targetPlate: plate, sourceComponent: this });
+      } else {
+        this.showKnotToast('⚠ Could not load AlphaChannelMagic');
+      }
+    }
 }
 
 globalThis.QuoraAnnotationComponent = QuoraAnnotationComponent;

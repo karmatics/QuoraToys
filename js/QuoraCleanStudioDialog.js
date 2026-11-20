@@ -216,69 +216,75 @@ class QuoraCleanStudioDialog {
         this._applyViewportTransform();
         this._syncWelcomePrompt();
       }
+
   _buildTopBar(root) {
-    const fileInput = makeElement('input', {
-      type: 'file', accept: 'image/*', style: { display: 'none' },
-      onchange: (e) => {
-        const f = e.target.files?.[0];
-        if (f) this._loadImageFile(f);
-        e.target.value = '';
-      }
-    });
-    root.appendChild(fileInput);
+      const fileInput = makeElement('input', {
+        type: 'file', accept: 'image/*', style: { display: 'none' },
+        onchange: (e) => {
+          const f = e.target.files?.[0];
+          if (f) this._loadImageFile(f);
+          e.target.value = '';
+        }
+      });
+      root.appendChild(fileInput);
 
-    this.undoBtn = makeElement('button', {
-      className: 'qcs-btn', disabled: true, title: 'Undo [Ctrl+Z]',
-      onclick: () => this.engine.runCommand('edit.undo')
-    }, '↺ Undo');
+      this.undoBtn = makeElement('button', {
+        className: 'qcs-btn', disabled: true, title: 'Undo [Ctrl+Z]',
+        onclick: () => this.engine.runCommand('edit.undo')
+      }, '↺ Undo');
 
-    this.redoBtn = makeElement('button', {
-      className: 'qcs-btn', disabled: true, title: 'Redo [Ctrl+Shift+Z]',
-      onclick: () => this.engine.runCommand('edit.redo')
-    }, '↻ Redo');
+      this.redoBtn = makeElement('button', {
+        className: 'qcs-btn', disabled: true, title: 'Redo [Ctrl+Shift+Z]',
+        onclick: () => this.engine.runCommand('edit.redo')
+      }, '↻ Redo');
 
-    this.exportBoundsChip = makeElement('button', {
-      className: 'qcs-btn', style: { display: 'none', color: '#ffd700', borderColor: 'rgba(255,215,0,0.45)' },
-      title: 'Reset custom export crop rectangle back to tight auto-bounds',
-      onclick: () => this.engine.runCommand('export.resetBounds')
-    }, '✕ Auto Crop');
+      this.exportBoundsChip = makeElement('button', {
+        className: 'qcs-btn', style: { display: 'none', color: '#ffd700', borderColor: 'rgba(255,215,0,0.45)' },
+        title: 'Reset custom export crop rectangle back to tight auto-bounds',
+        onclick: () => this.engine.runCommand('export.resetBounds')
+      }, '✕ Auto Crop');
 
-    this.zoomPill = makeElement('button', {
-      className: 'qcs-btn', title: 'Click to reset zoom to 100%',
-      onclick: () => this.engine.runCommand('canvas.resetView')
-    }, '100%');
+      this.zoomPill = makeElement('button', {
+        className: 'qcs-btn', title: 'Click to reset zoom to 100%',
+        onclick: () => this.engine.runCommand('canvas.resetView')
+      }, '100%');
 
-    const topBar = makeElement('div', { className: 'qcs-topbar' }, [
-      makeElement('div', { className: 'qcs-group' }, [
-        this.undoBtn,
-        this.redoBtn,
-        makeElement('button', { className: 'qcs-btn', onclick: () => fileInput.click() }, '📁 Open'),
-        makeElement('button', { className: 'qcs-btn', onclick: () => this._pasteClipboardImage() }, '📥 Paste'),
-        this.exportBoundsChip
-      ]),
-      makeElement('div', { className: 'qcs-group' }, [
-        this.zoomPill,
-        makeElement('button', {
-          className: 'qcs-btn',
-          onclick: () => {
-            const visible = this.settingsPopover.style.display === 'flex';
-            this.settingsPopover.style.display = visible ? 'none' : 'flex';
-          }
-        }, '⚙ Style'),
-        makeElement('button', {
-          className: 'qcs-btn',
-          onclick: (e) => this._exportComposite(e.currentTarget, true)
-        }, '💾 Save'),
-        makeElement('button', {
-          className: 'qcs-btn primary',
-          title: 'Copy clean PNG to clipboard [Ctrl+C]',
-          onclick: (e) => this._exportComposite(e.currentTarget, false)
-        }, '📋 Copy PNG')
-      ])
-    ]);
-    root.appendChild(topBar);
-  }
-
+      const topBar = makeElement('div', { className: 'qcs-topbar' }, [
+        makeElement('div', { className: 'qcs-group' }, [
+          this.undoBtn,
+          this.redoBtn,
+          makeElement('button', { className: 'qcs-btn', onclick: () => fileInput.click() }, '📁 Open'),
+          makeElement('button', { className: 'qcs-btn', onclick: () => this._pasteClipboardImage() }, '📥 Paste'),
+          this.exportBoundsChip
+        ]),
+        makeElement('div', { className: 'qcs-group' }, [
+          this.zoomPill,
+          makeElement('button', {
+            className: 'qcs-btn',
+            style: { color: '#00e676', borderColor: 'rgba(0, 230, 118, 0.45)' },
+            title: 'Hue-to-Alpha (Color Changer), Chroma Key & Dual-BG Matting',
+            onclick: () => this._openMattingStudio()
+          }, '🪄 Key BG'),
+          makeElement('button', {
+            className: 'qcs-btn',
+            onclick: () => {
+              const visible = this.settingsPopover.style.display === 'flex';
+              this.settingsPopover.style.display = visible ? 'none' : 'flex';
+            }
+          }, '⚙ Style'),
+          makeElement('button', {
+            className: 'qcs-btn',
+            onclick: (e) => this._exportComposite(e.currentTarget, true)
+          }, '💾 Save'),
+          makeElement('button', {
+            className: 'qcs-btn primary',
+            title: 'Copy clean PNG to clipboard [Ctrl+C]',
+            onclick: (e) => this._exportComposite(e.currentTarget, false)
+          }, '📋 Copy PNG')
+        ])
+      ]);
+      root.appendChild(topBar);
+    }
   _buildSettingsPopover() {
     const p = this.engine.state.prefs;
     const pop = makeElement('div', { className: 'qcs-settings-popover' });
@@ -391,6 +397,7 @@ class QuoraCleanStudioDialog {
       if (selImg) {
         this.inspectorBar.append(
           makeElement('span', { style: { fontSize: '11px', color: '#00f2fe', fontWeight: 'bold' } }, `🖼️ Image (${selImg.width}×${selImg.height})`),
+          makeElement('button', { className: 'qcs-btn', style: { color: '#00e676' }, onclick: () => this._openMattingStudio(selImg) }, '🪄 Key BG'),
           makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.clone') }, '⧉ Clone'),
           makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.toggleOpacity') }, selImg.opacity === 0.5 ? '◐ 50%' : '● 100%'),
           makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.reorder', 1) }, '▲'),
@@ -1529,6 +1536,24 @@ class QuoraCleanStudioDialog {
         const hasContent = (st.placedImages?.length > 0) || (st.annotations?.length > 0);
         this.welcomePromptEl.style.display = (!hasContent && !this._welcomeHidden) ? 'flex' : 'none';
       }
+
+  async _openMattingStudio(targetPlate = null) {
+      const plate = targetPlate || this.engine.getSelectedImage() || this.engine.state.placedImages?.[0] || null;
+      if (typeof QuoraMattingStudio === 'undefined' && typeof LunoLoader !== 'undefined' && typeof LunoLoader.lazyLoad === 'function') {
+        this._showToast('🪄 Loading AlphaChannelMagic Studio...');
+        await LunoLoader.lazyLoad([
+          '../AlphaChannelMagic/js/SimplifiedHSV.js',
+          '../AlphaChannelMagic/js/Interpolator.js',
+          '../AlphaChannelMagic/js/ColorToAlphaProcessor.js',
+          '../AlphaChannelMagic/js/QuoraMattingStudio.js'
+        ]);
+      }
+      if (typeof QuoraMattingStudio !== 'undefined') {
+        QuoraMattingStudio.open({ initialImage: plate?.img || null, targetPlate: plate, sourceComponent: this });
+      } else {
+        this._showToast('⚠ Could not load AlphaChannelMagic');
+      }
+    }
 }
 
 globalThis.QuoraCleanStudioDialog = QuoraCleanStudioDialog;

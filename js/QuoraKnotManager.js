@@ -517,31 +517,6 @@ class QuoraKnotManager {
       this.component.showKnotToast(`Balance: ${nextVal.toFixed(1)}`);
   }
 
-  deleteClosestKnot(curveRecord, mousePt) {
-      if (!curveRecord || !curveRecord.vertices || curveRecord.vertices.length === 0) return false;
-      const vertices = curveRecord.vertices;
-
-      // Find knot closest to the cursor point
-      let closestIdx = 0;
-      let minD = Infinity;
-
-      vertices.forEach((v, idx) => {
-        const d = Math.hypot(v.point[0] - mousePt[0], v.point[1] - mousePt[1]);
-        if (d < minD) {
-          minD = d;
-          closestIdx = idx;
-        }
-      });
-
-      // If only 2 endpoints remain, deleting removes the entire curve
-      if (vertices.length <= 2) {
-        this.component.deleteSelectedEntity();
-        return true;
-      }
-
-      return this.deleteKnotAtIndex(curveRecord, closestIdx, this.component.controlsLayer, this.component.stageState);
-  }
-
   deleteKnotAtIndex(curveRecord, idx, controlsLayer, stageState) {
       const vertices = curveRecord.vertices;
       if (!vertices || vertices.length <= 2) {

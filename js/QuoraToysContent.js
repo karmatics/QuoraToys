@@ -432,8 +432,26 @@ class QuoraArchitectureContent {
           ]
         },
         {
-          section: 'arch_roadmap',
+          section: 'arch_matting_studio',
           partLabel: 'Chapter 6 • Section F',
+          title: 'AlphaChannelMagic: Hue-to-Alpha, Closed-Form Matting & Dual-Background Triangulation',
+          blocks: [
+            { id: 'p_matting_architecture', type: 'p' },
+            { id: 'sidebar_matting_pipeline', type: 'sidebar', kicker: 'Alpha Engine', title: 'Hue-to-Alpha, Flood Matting & Dual-BG Spec' }
+          ]
+        },
+        {
+          section: 'arch_ui_overhaul_handoff',
+          partLabel: 'Chapter 6 • Section G',
+          title: 'Modular Architecture Map & UI Overhaul Handoff Blueprint',
+          blocks: [
+            { id: 'p_ui_overhaul_handoff', type: 'p' },
+            { id: 'sidebar_ui_overhaul_handoff', type: 'sidebar', kicker: 'UI Overhaul Handoff', title: 'Codebase Map, Verified State & Next-Session Plan' }
+          ]
+        },
+        {
+          section: 'arch_roadmap',
+          partLabel: 'Chapter 6 • Section H',
           title: 'The Implementation Roadmap',
           blocks: [
             { id: 'p_roadmap_overview', type: 'p' },
@@ -541,29 +559,25 @@ class QuoraArchitectureContent {
         "• Plasma Neon: Core = 255 * 0.88 + C * 0.12 over pure 14px feGaussianBlur stdDeviation=5.0 bloom"
       ];
     }
+
   static p_roadmap_overview() {
-    return [
-      "The engineering plan focuses on expanding geometric primitives while factoring large methods into modular, testable units."
-    ];
-  }
+      return [
+        "With dead code pruned, shared color/curve primitives moved to `Library/`, and `AlphaChannelMagic` separated into a lazy-loaded sibling app with Hue-to-Alpha restored, the roadmap shifts cleanly to unifying the Studio UI on top of `StudioEngine` + `StudioSvgRenderer` + `StudioGeometry`."
+      ];
+    }
 
   static sidebar_roadmap_steps() {
-    return [
-      "Core Ergonomic Mandate:\n" +
-      "• Fast, intuitive visual studio: Zero Photoshop/Illustrator bloat.\n" +
-      "• Wide Ghost Reference Curve: Dragging any knot renders a wide 12px dashed ghost showing the prior curve state; hitting Escape or Right-Click cancels and reverts cleanly.\n" +
-      "• Endpoint Hover Tangency Ray: Hovering head or tail knots reveals the tangent ray immediately with a 650ms grace corridor so you can move your cursor onto the diamond handle.\n" +
-      "• Strict Midpoint Suppression: Never shows virtual divider points while moving, dragging, or hovering non-split areas. Shows at most one candidate dot on the segment nearest the cursor.\n" +
-      "• Web Image Drag Ingestion: Supports direct dragging of images from other browser tabs/windows (parsing text/uri-list, URL, and HTML img tags).\n" +
-      "• Real-Time Image Alpha Eraser: Erases pixels on image plates directly to transparent alpha via HTML5 canvas destination-out.\n" +
-      "• Automated Diagnostic Test Suite: 1-click self-test verifying C^1 continuity, ghost snapshot reversion, magnetic snap, and alpha eraser canvas compositing.\n" +
-      "\n" +
-      "Refinement Focus:\n" +
-      "• 1. Variable width visual stroke previews.\n" +
-      "• 2. Interactive SVG optical difference detection diagnostics."
-    ];
-  }
-
+      return [
+        "Completed Foundation:\n" +
+        "• Modularized `Library/curve/` & `Library/AppColorUtils.js`, extracted `QuoraToysExtension/` & `AlphaChannelMagic/`, pruned 20 dead methods, verified 33/33 JS files cleanly.\n" +
+        "• Restored `ColorToAlphaProcessor` (`Hue`, `Exact RGB`, `Black→Alpha`) alongside Closed-Form Matting & Dual-BG AI Diff inside `AlphaChannelMagic`.\n" +
+        "\n" +
+        "Upcoming UI Overhaul Priorities:\n" +
+        "• 1. Consolidate Studio v1 (`QuoraAnnotationComponent`) and Studio v2 (`QuoraCleanStudioDialog`) into one unified interface backed by `StudioEngine` + `StudioSvgRenderer`.\n" +
+        "• 2. Integrate Spot-the-Difference (`QuoraToys.js`) and `AlphaChannelMagic` seamlessly into the unified Studio toolbar/workflow.\n" +
+        "• 3. Add variable-width stroke tapering, AccuDraw-inspired `Shift` compass lock, and interactive SVG diff diagnostics."
+      ];
+    }
   static p_rust_port_blueprint() {
       return [
         "Everything in this living specification is intentionally decoupled into pure state (`StudioEngine`), pure math (`StudioGeometry`, `CurveFitter`, `UpdateControlPoints`), and a stateless pass renderer (`StudioSvgRenderer`) so an engineer—or an AI coding agent—can port the entire drafting engine cleanly into another language or host, such as **Rust** targeting `vello`, `skia-safe`, or `lyon` inside an Adobe Illustrator clone.",
@@ -597,6 +611,47 @@ class QuoraArchitectureContent {
         "• `engine.registerCommand(id, { label, shortcut, execute })` — binds new keyboard/button actions with automatic undo snapshot hooks (`engine.pushHistory()`).\n" +
         "• `engine.registerInspectorSection(id, { match, render })` — injects contextual controls into the floating inspector bar when matching items are selected.\n" +
         "• Planned IndexedDB Plugin Store (`quoratoys_extensions_db`): Stores `{ id, name, code, enabled, updatedAt }` records in browser IndexedDB so custom Luno patches, arrowhead primitives, and user presets survive reloads completely offline/online with zero disk saves."
+      ];
+    }
+
+  static p_matting_architecture() {
+      return [
+        "All alpha extraction and color-keying tools now live in the standalone sibling project **`LunoProjects/AlphaChannelMagic/`** (`QuoraMattingStudio.js`, `ColorToAlphaProcessor.js`, `SimplifiedHSV.js`, `Interpolator.js`, `AlphaChannelMagicApp.js`), rather than bloating `QuoraToys/js/`. Both `QuoraAnnotationComponent` and `QuoraCleanStudioDialog` lazy-load `AlphaChannelMagic` on demand via `LunoLoader.lazyLoad(...)` when clicking `🪄 Key BG`.",
+        "1. **Hue-to-Alpha / Color Changer (`🎨 Hue Key`):** Recovered from `recursi/web/AlphaChannelMagic/`, this pre-AI engine converts RGB to `SimplifiedHSV`, computes circular hue distance within `hueTolerance`, sets `alpha = 1 - S * toleranceFactor`, and unmixes the target hue out of the foreground RGB while preserving neutral white highlights and dark shadows. Placing the cutout over any Preview background color (Black, White, Red, Green, or custom picker) recolors objects like a red sports car seamlessly while honoring `🛡️ Keep FG` and `🧹 Erase BG` masks.",
+        "2. **Single-Image Flood + Closed-Form Matting (`🪄 Click BG`):** A gradient-aware connected flood-fill builds a trimap (`0` Definite BG, `128` Unknown edge/fur band, `255` Definite FG) that preserves enclosed details (like black eyes inside a black-backed animal), followed by 25-neighbor Levin matting, Pull-Push color diffusion, and inward chroma despill.",
+        "3. **Dual-Image AI Background Triangulation (`+ 2nd Image`):** Pairing two pixel-aligned AI renders (`I_1, I_2`) eliminates the unknown foreground via `Delta I = I_1 - I_2 = (1 - alpha)(B_1 - B_2)`, unmixing edges and shadows 100% from the neutral render when one background is gray/white/black."
+      ];
+    }
+
+  static sidebar_matting_pipeline() {
+      return [
+        "AlphaChannelMagic Integration & Lazy-Load Contract:\n" +
+        "• Standalone App: Open `/AlphaChannelMagic/index.html` directly, or click `🪄 Key BG` inside `QuoraToys` (`QuoraAnnotationComponent`, `QuoraControlPanel`, `QuoraImageManager`, or `QuoraCleanStudioDialog`).\n" +
+        "• Lazy-Load Chain: `LunoLoader.lazyLoad(['../AlphaChannelMagic/js/SimplifiedHSV.js', '../AlphaChannelMagic/js/Interpolator.js', '../AlphaChannelMagic/js/ColorToAlphaProcessor.js', '../AlphaChannelMagic/js/QuoraMattingStudio.js'])`.\n" +
+        "• `Hue Key` Modes (`ColorToAlphaProcessor`): `hue` (circular hue distance + saturation unmixing via `SimplifiedHSV`), `color` (exact RGB smoothstep unmixing), and `black` (black-to-alpha threshold unmixing). Includes `🚗 Test Red Car`, `🧪 Test 2-BG`, and `🐱 Test Black` samples.\n" +
+        "• Bidirectional Apply (`_applyToStudio()`): Writes baked PNG canvas cutouts back into `QuoraAnnotationComponent` (`comp.stageState`) OR `QuoraCleanStudioDialog` (`comp.engine.pushHistory` + `selectImage`/`addImagePlate`)."
+      ];
+    }
+
+  static p_ui_overhaul_handoff() {
+      return [
+        "Before starting the full UI overhaul, `QuoraToys` was systematically stripped of dead archives, duplicated library modules, and inline bloat—dropping from **85 files / 1,439 KB (~379K raw tokens, ~500K+ bundled)** down to **28 files / 661 KB (~174K tokens)**, with all 33 JS files passing `vm.Script` syntax checks and Node sandbox smoke tests.",
+        "Crucially, `QuoraToys/js/` currently holds **two parallel studio UIs** side-by-side: **Studio v1** (`QuoraAnnotationComponent` + 10 manager/panel/HUD classes, ~315 KB) and **Studio v2** (`StudioGeometry` + `StudioEngine` + `StudioSvgRenderer` + `QuoraCleanStudioDialog`, ~178 KB). Both use `StudioGeometry` and both lazy-load `AlphaChannelMagic`. The next UI overhaul should standardize on **Studio v2 (`StudioEngine` + `StudioSvgRenderer` + `StudioGeometry`)** as the single engine and retire the duplicated v1 state/DOM scaffolding once remaining v1 features are ported."
+      ];
+    }
+
+  static sidebar_ui_overhaul_handoff() {
+      return [
+        "Completed Cleanup & Modularization Inventory (Ready for UI Overhaul):\n" +
+        "• Extracted to `Library/`: `Library/AppColorUtils.js` (upgraded with `#hex` support + `ColorUtils` alias), `Library/TriangleCP.js`, `Library/HueRingCP.js`, and `Library/curve/` (`GeometryUtils.js`, `BezierVertex.js`, `UpdateControlPoints.js`, `CurveFitter.js`).\n" +
+        "• Extracted Sibling Projects: `LunoProjects/AlphaChannelMagic/` (Hue-to-Alpha + Matting Studio, 7 files, 130 KB) and `LunoProjects/QuoraToysExtension/` (Chrome Extension moved out of `QuoraToys/extension/`).\n" +
+        "• Archived to `/Users/rob/source/trash_can/`: `imported_drawing_app/`, `recovered_content/`, `git_archaeology_report.txt`, `drawingapp_scan_report.json`, `index_legacy_recursi.html`, unused `Curve.js` & `Geometry.js`, and 20 dead/broken methods pruned from `QuoraAnnotationComponent.js`, `QuoraKnotManager.js`, `QuoraInSituHUD.js`, and `StudioGeometry.js`.\n" +
+        "\n" +
+        "Next-Session UI Overhaul Plan:\n" +
+        "• 1. Adopt `StudioEngine` + `StudioSvgRenderer` + `StudioGeometry` as the sole vector/image canvas engine.\n" +
+        "• 2. Port remaining v1-only capabilities onto `StudioEngine`: `QuoraCurveAnalyzer` diagnostics, `QuoraToys` Spot-Diff callout import (`state.diffCallouts`), `QuoraImageManager` sub-plate cropper, and live inline `Note…` ergonomics.\n" +
+        "• 3. Replace the competing top ribbon / `QuoraControlPanel` / `QuoraCleanStudioDialog` popout split with one unified, full-bleed Studio shell (tool rail + contextual inspector + integrated Spot-Diff & `AlphaChannelMagic` launch + clean Docs switcher).\n" +
+        "• 4. Retire `QuoraAnnotationComponent.js` (108 KB) and redundant v1 managers once unified UI reaches full parity—bringing `QuoraToys` down to ~100K tokens."
       ];
     }
 }

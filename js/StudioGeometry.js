@@ -327,9 +327,6 @@ class StudioGeometry {
     ]);
   }
 
-  static computeConcaveArrowPath(p0, exitTangent, strokeWidth = 3.2, zoomScale = 1.0, arrowStyle = 'concave') {
-      return StudioGeometry.computeTerminalMarker(p0, exitTangent, strokeWidth, zoomScale, arrowStyle);
-    }
   static evalCubicBezier(seg, t) {
     if (typeof CurveFitter !== 'undefined' && typeof CurveFitter.bezier_q === 'function') {
       return CurveFitter.bezier_q(seg, t);

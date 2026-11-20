@@ -31,13 +31,13 @@ class QuoraExtensionComponent {
     }, [
       makeElement('div', {}, [
         makeElement('span', { style: { color: '#64748b', fontSize: '10px', display: 'block' } }, 'UNPACKED EXTENSION DIRECTORY:'),
-        makeElement('strong', { style: { color: '#00f2fe', fontSize: '11.5px' } }, '/Users/rob/source/LunoProjects/QuoraToys/extension')
+        makeElement('strong', { style: { color: '#00f2fe', fontSize: '11.5px' } }, '/Users/rob/source/LunoProjects/QuoraToysExtension')
       ]),
       makeElement('button', {
         className: 'dr-nav-btn',
         style: { fontSize: '10.5px' },
         onclick: () => {
-          navigator.clipboard.writeText('/Users/rob/source/LunoProjects/QuoraToys/extension');
+          navigator.clipboard.writeText('/Users/rob/source/LunoProjects/QuoraToysExtension');
           alert('✓ Copied extension path to clipboard!');
         }
       }, '📋 Copy Path')

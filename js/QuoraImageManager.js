@@ -72,94 +72,97 @@ class QuoraImageManager {
     }
 
   renderControls(controlsLayer, stageState) {
-    controlsLayer.querySelectorAll('.qa-image-plate-control').forEach(el => el.remove());
-    const plate = stageState.activeImage;
-    if (!plate) return;
+      controlsLayer.querySelectorAll('.qa-image-plate-control').forEach(el => el.remove());
+      const plate = stageState.activeImage;
+      if (!plate) return;
 
-    const comp = this.component;
-    const z = stageState.zoom || 1.0;
-    const inv = 1 / z;
-    const invScale = inv.toFixed(3);
-    const isFaded = plate.opacity === 0.5;
+      const comp = this.component;
+      const z = stageState.zoom || 1.0;
+      const inv = 1 / z;
+      const invScale = inv.toFixed(3);
+      const isFaded = plate.opacity === 0.5;
 
-    const dragSurface = makeElement('svg:rect', {
-      x: plate.x, y: plate.y, width: plate.width, height: plate.height,
-      fill: 'rgba(0, 242, 254, 0.02)', stroke: '#00f2fe', 'stroke-width': String(1.8 * inv),
-      'stroke-dasharray': `${6 * inv},${4 * inv}`,
-      style: { cursor: 'move', pointerEvents: 'all' },
-      title: 'Drag to move image plate • Press Delete to remove',
-      onmousedown: (e) => {
-        if (e.button === 2 || e.target.closest('.qa-plate-mini-toolbar')) return;
-        e.stopPropagation();
-        const sx = e.clientX, sy = e.clientY, ix = plate.x, iy = plate.y;
-        this._trackDrag((ev) => {
-          const curZ = stageState.zoom || 1.0;
-          plate.x = Math.round(ix + (ev.clientX - sx) / curZ);
-          plate.y = Math.round(iy + (ev.clientY - sy) / curZ);
-          comp.renderStage();
-        });
-      }
-    });
+      const dragSurface = makeElement('svg:rect', {
+        x: plate.x, y: plate.y, width: plate.width, height: plate.height,
+        fill: 'rgba(0, 242, 254, 0.02)', stroke: '#00f2fe', 'stroke-width': String(1.8 * inv),
+        'stroke-dasharray': `${6 * inv},${4 * inv}`,
+        style: { cursor: 'move', pointerEvents: 'all' },
+        title: 'Drag to move image plate • Press Delete to remove',
+        onmousedown: (e) => {
+          if (e.button === 2 || e.target.closest('.qa-plate-mini-toolbar')) return;
+          e.stopPropagation();
+          const sx = e.clientX, sy = e.clientY, ix = plate.x, iy = plate.y;
+          this._trackDrag((ev) => {
+            const curZ = stageState.zoom || 1.0;
+            plate.x = Math.round(ix + (ev.clientX - sx) / curZ);
+            plate.y = Math.round(iy + (ev.clientY - sy) / curZ);
+            comp.renderStage();
+          });
+        }
+      });
 
-    const deckBtn = (label, opts, fn) => makeElement('button', {
-      className: 'dr-nav-btn',
-      style: { padding: '2px 7px', fontSize: '10px', ...opts.style },
-      title: opts.title || '',
-      onclick: (e) => { e.stopPropagation(); fn(); }
-    }, label);
+      const deckBtn = (label, opts, fn) => makeElement('button', {
+        className: 'dr-nav-btn',
+        style: { padding: '2px 7px', fontSize: '10px', ...opts.style },
+        title: opts.title || '',
+        onclick: (e) => { e.stopPropagation(); fn(); }
+      }, label);
 
-    const deckWrap = makeElement('div', {
-      style: {
-        display: 'inline-flex', alignItems: 'center', gap: '4px',
-        background: 'rgba(9, 13, 22, 0.96)', border: '1px solid rgba(0, 242, 254, 0.45)',
-        borderRadius: '14px', padding: '2px 8px', boxShadow: '0 4px 14px rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)'
-      }
-    }, [
-      deckBtn('⧉ Clone', { style: { color: '#00f2fe' }, title: 'Clone image plate (D)' }, () => this.duplicateActivePlate(stageState)),
-      deckBtn('✂️ Crop', { style: { color: '#38bdf8' }, title: 'Crop image plate to sub-rectangle' }, () => this.startPlateCrop(plate)),
-      deckBtn(isFaded ? '◐ 50%' : '● 100%', { style: { color: isFaded ? '#ffd700' : '#cbd5e1' }, title: 'Toggle Opacity (100% / 50%)' }, () => this.togglePlateOpacity(stageState, plate)),
-      deckBtn('▲', { style: { padding: '2px 5px' }, title: 'Bring forward in layer stack' }, () => this.bringForward(stageState, plate)),
-      deckBtn('▼', { style: { padding: '2px 5px' }, title: 'Send backward in layer stack' }, () => this.sendBackward(stageState, plate)),
-      deckBtn('🗑️ Del', { style: { color: '#ff7b72' }, title: 'Delete image plate (Del)' }, () => this.deleteActivePlate(stageState))
-    ]);
+      const deckWrap = makeElement('div', {
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: '4px',
+          background: 'rgba(9, 13, 22, 0.96)', border: '1px solid rgba(0, 242, 254, 0.45)',
+          borderRadius: '14px', padding: '2px 8px', boxShadow: '0 4px 14px rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)'
+        }
+      }, [
+        deckBtn('⧉ Clone', { style: { color: '#00f2fe' }, title: 'Clone image plate (D)' }, () => this.duplicateActivePlate(stageState)),
+        deckBtn('✂️ Crop', { style: { color: '#38bdf8' }, title: 'Crop image plate to sub-rectangle' }, () => this.startPlateCrop(plate)),
+        deckBtn('🪄 Key BG', { style: { color: '#00e676' }, title: 'Hue-to-Alpha, Chroma Key & Soft-Edge Background Removal' }, () => {
+          if (typeof comp.openMattingStudio === 'function') comp.openMattingStudio(plate);
+        }),
+        deckBtn(isFaded ? '◐ 50%' : '● 100%', { style: { color: isFaded ? '#ffd700' : '#cbd5e1' }, title: 'Toggle Opacity (100% / 50%)' }, () => this.togglePlateOpacity(stageState, plate)),
+        deckBtn('▲', { style: { padding: '2px 5px' }, title: 'Bring forward in layer stack' }, () => this.bringForward(stageState, plate)),
+        deckBtn('▼', { style: { padding: '2px 5px' }, title: 'Send backward in layer stack' }, () => this.sendBackward(stageState, plate)),
+        deckBtn('🗑️ Del', { style: { color: '#ff7b72' }, title: 'Delete image plate (Del)' }, () => this.deleteActivePlate(stageState))
+      ]);
 
-    const deckForeign = makeElement('svg:foreignObject', {
-      className: 'qa-plate-mini-toolbar',
-      x: plate.x, y: plate.y - 30 * inv, width: '340', height: '30',
-      style: { overflow: 'visible', pointerEvents: 'auto', transformOrigin: '0 100%', transform: `scale(${invScale})` }
-    }, [deckWrap]);
+      const deckForeign = makeElement('svg:foreignObject', {
+        className: 'qa-plate-mini-toolbar',
+        x: plate.x, y: plate.y - 30 * inv, width: '420', height: '30',
+        style: { overflow: 'visible', pointerEvents: 'auto', transformOrigin: '0 100%', transform: `scale(${invScale})` }
+      }, [deckWrap]);
 
-    const gripSize = 10 * inv;
-    const half = gripSize / 2;
-    const grips = [
-      { id: 'nw', x: plate.x, y: plate.y, cursor: 'nwse-resize' },
-      { id: 'ne', x: plate.x + plate.width, y: plate.y, cursor: 'nesw-resize' },
-      { id: 'se', x: plate.x + plate.width, y: plate.y + plate.height, cursor: 'nwse-resize' },
-      { id: 'sw', x: plate.x, y: plate.y + plate.height, cursor: 'nesw-resize' }
-    ].map(c => makeElement('svg:rect', {
-      className: 'qa-image-resize-grip', 'data-orig-x': c.x, 'data-orig-y': c.y,
-      x: c.x - half, y: c.y - half, width: gripSize, height: gripSize,
-      fill: '#00f2fe', stroke: '#ffffff', 'stroke-width': String(1.5 * inv), rx: String(2 * inv),
-      style: { cursor: c.cursor, pointerEvents: 'all', filter: 'drop-shadow(0 0 4px rgba(0,0,0,0.8))' },
-      title: 'Drag to scale image with opposite corner fixed',
-      onmousedown: (e) => {
-        e.stopPropagation();
-        const sx = e.clientX, sw = plate.width, sh = plate.height, px = plate.x, py = plate.y;
-        this._trackDrag((ev) => {
-          const dx = (ev.clientX - sx) / (stageState.zoom || 1.0);
-          const nw = Math.max(40, Math.round(c.id.includes('e') ? sw + dx : sw - dx));
-          const nh = Math.round(nw / plate.aspect);
-          plate.x = c.id.includes('w') ? px + sw - nw : px;
-          plate.y = c.id.includes('n') ? py + sh - nh : py;
-          plate.width = nw;
-          plate.height = nh;
-          comp.renderStage();
-        });
-      }
-    }));
+      const gripSize = 10 * inv;
+      const half = gripSize / 2;
+      const grips = [
+        { id: 'nw', x: plate.x, y: plate.y, cursor: 'nwse-resize' },
+        { id: 'ne', x: plate.x + plate.width, y: plate.y, cursor: 'nesw-resize' },
+        { id: 'se', x: plate.x + plate.width, y: plate.y + plate.height, cursor: 'nwse-resize' },
+        { id: 'sw', x: plate.x, y: plate.y + plate.height, cursor: 'nesw-resize' }
+      ].map(c => makeElement('svg:rect', {
+        className: 'qa-image-resize-grip', 'data-orig-x': c.x, 'data-orig-y': c.y,
+        x: c.x - half, y: c.y - half, width: gripSize, height: gripSize,
+        fill: '#00f2fe', stroke: '#ffffff', 'stroke-width': String(1.5 * inv), rx: String(2 * inv),
+        style: { cursor: c.cursor, pointerEvents: 'all', filter: 'drop-shadow(0 0 4px rgba(0,0,0,0.8))' },
+        title: 'Drag to scale image with opposite corner fixed',
+        onmousedown: (e) => {
+          e.stopPropagation();
+          const sx = e.clientX, sw = plate.width, sh = plate.height, px = plate.x, py = plate.y;
+          this._trackDrag((ev) => {
+            const dx = (ev.clientX - sx) / (stageState.zoom || 1.0);
+            const nw = Math.max(40, Math.round(c.id.includes('e') ? sw + dx : sw - dx));
+            const nh = Math.round(nw / plate.aspect);
+            plate.x = c.id.includes('w') ? px + sw - nw : px;
+            plate.y = c.id.includes('n') ? py + sh - nh : py;
+            plate.width = nw;
+            plate.height = nh;
+            comp.renderStage();
+          });
+        }
+      }));
 
-    controlsLayer.appendChild(makeElement('svg:g', { className: 'qa-image-plate-control' }, [dragSurface, deckForeign, ...grips]));
-  }
+      controlsLayer.appendChild(makeElement('svg:g', { className: 'qa-image-plate-control' }, [dragSurface, deckForeign, ...grips]));
+    }
   deleteActivePlate(stageState) {
     if (!stageState.activeImage) return false;
     const idx = stageState.placedImages.indexOf(stageState.activeImage);

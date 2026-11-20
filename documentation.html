@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QuoraToys &amp; Studio — Architecture Audit &amp; Living Specification</title>
+  <title>QuoraToys &amp; Studio — Architecture Audit &amp; UI Overhaul Handoff</title>
   <link rel="stylesheet" href="css/basicsWithDialogBox.css">
   <style>
     body {
@@ -34,51 +34,41 @@
 </head>
 <body>
   <div class="nav-bar">
-    <span>🧩 QuoraToys Architecture &amp; Living Specification</span>
-    <a href="index.html#annotation">↗ Launch Studio</a>
+    <span>🧩 QuoraToys Architecture &amp; UI Overhaul Handoff</span>
+    <a href="index.html#architecture">↗ Open Living Docs</a>
   </div>
 
   <div class="doc-container" style="margin-top: 40px;">
-    <h1>QuoraToys &amp; Studio: Living Architecture &amp; Iteration Plan</h1>
-    <p><em>Version 2.9.3 • Living Engineering Specification</em></p>
+    <h1>QuoraToys &amp; AlphaChannelMagic: Living Specification</h1>
+    <p><em>Version 3.0 • Modularized &amp; Ready for UI Overhaul</em></p>
 
     <div class="card cyan">
-      <strong>Core Purpose:</strong> Universal Graphic Studio for fast visual commentary. Combines kinetic drawstring curve smoothing, legible glowing callouts, subtle inline editing, explicit UI controls, and clean custom-bounded retina exports.
+      <strong>Core Purpose:</strong> Universal Graphic Studio for fast visual commentary—combining kinetic drawstring splines, legible glowing callouts, Spot-the-Difference comparison, and lazy-loaded <code>AlphaChannelMagic</code> background/hue removal.
     </div>
 
-    <h2>1. Explicit Interface &amp; Portable Settings Plan</h2>
+    <h2>1. Modular Workspace Layout (Post-Cleanup)</h2>
     <div class="card success">
       <ul>
-        <li><strong>Zero Opaque Toggles:</strong> Segmented selectors display all options directly (<code>Style: Ink | Neon</code>, <code>Arrow: Off | Tip | Tail | Both</code>, <code>A- / px / A+</code>).</li>
-        <li><strong>Clipboard Settings Capture:</strong> In <em>✨ Style &amp; Settings</em>, <code>📋 Copy Settings</code> exports the active JSON defaults to clipboard and <code>📥 Paste</code> restores or shares presets immediately.</li>
+        <li><strong><code>QuoraToys/</code> (28 files, ~661 KB / ~174K tokens):</strong> Core studio app, Spot-the-Difference comparator (<code>QuoraToys.js</code>), and 7-chapter <code>DocumentReader</code> living spec (<code>QuoraToysContent.js</code>).</li>
+        <li><strong><code>Library/</code> Shared Modules:</strong> <code>AppColorUtils.js</code> (with <code>#hex</code> + <code>ColorUtils</code> alias), <code>TriangleCP.js</code>, <code>HueRingCP.js</code>, <code>ColorPicker.js</code>, and <code>Library/curve/</code> (<code>GeometryUtils.js</code>, <code>BezierVertex.js</code>, <code>UpdateControlPoints.js</code>, <code>CurveFitter.js</code>).</li>
+        <li><strong><code>AlphaChannelMagic/</code> (7 files, ~130 KB):</strong> Standalone &amp; lazy-loaded app combining <code>ColorToAlphaProcessor</code> (<code>Hue</code>, <code>Exact RGB</code>, <code>Black→Alpha</code> via <code>SimplifiedHSV</code>), Single-Image Closed-Form Matting, and Dual-Image AI Triangulation.</li>
+        <li><strong><code>QuoraToysExtension/</code>:</strong> Standalone unpacked Chrome extension moved out of <code>QuoraToys/extension/</code>.</li>
       </ul>
     </div>
 
-    <h2>2. Subtle Pale-Box Text Flow &amp; Readability Glow</h2>
+    <h2>2. UI Overhaul Handoff Blueprint</h2>
     <div class="card purple">
       <ul>
-        <li><strong>Seamless Click-to-Type:</strong> Clicking a curve body (without dragging) or its compact pale <code>Note…</code> box focuses inline text immediately; metrics match the SVG output so wrapping remains consistent.</li>
-        <li><strong>Command Mode Escape:</strong> Pressing <code>Escape</code> commits text and returns to Curve Command Mode; <code>Arrow</code> keys nudge the active item and <code>Alt+Arrow</code> cycles focus across knots and annotations.</li>
-        <li><strong>Readability-First Glow:</strong> Separate controls for Text Glow Mode (<code>Neon | Halo | Shadow | None</code>), Dark Outline Halo, Glow Blur, Glow Spread, Glow Opacity, Core Saturation, and Backdrop Opacity prevent fuzzy illegible text.</li>
+        <li><strong>Target Core Engine (Studio v2):</strong> Standardize on <code>StudioGeometry.js</code>, <code>StudioEngine.js</code> (undo/redo + tool/command/inspector registries), and <code>StudioSvgRenderer.js</code> (8-layer SVG + Canvas2D renderer).</li>
+        <li><strong>Consolidate Dual UIs:</strong> Port remaining v1 features (<code>QuoraCurveAnalyzer</code>, Spot-Diff <code>diffCallouts</code>, sub-plate cropper, inline <code>Note…</code> ergonomics) onto <code>StudioEngine</code> and retire <code>QuoraAnnotationComponent.js</code> + legacy v1 managers once unified UI parity is reached.</li>
+        <li><strong>External Alpha Integration:</strong> Keep <code>AlphaChannelMagic</code> lazy-loaded via <code>LunoLoader.lazyLoad(...)</code> on <code>🪄 Key BG</code> clicks from both studios.</li>
       </ul>
     </div>
 
-    <h2>3. Custom Export Boundary Rectangle &amp; Clean Export</h2>
-    <div class="card cyan">
-      <ul>
-        <li><strong>Tight Auto-Bounds vs. Custom Export Area:</strong> Exports tightly wrap content by default, or use <code>📐 Export Area</code> to drag and resize an explicit crop boundary with one-click <code>✕ Auto</code> reset.</li>
-        <li><strong>Full Glow Preservation:</strong> Export clones the SVG with explicit <code>xmlns</code>, <code>width</code>, <code>height</code>, and <code>viewBox</code> while preserving <code>glowLayer</code> and supporting both Matte and Transparent PNG output.</li>
-      </ul>
-    </div>
-
-    <h2>4. Tether Backup-Erase &amp; Slack-String Cusp Plan</h2>
+    <h2>3. Tether Backup-Erase &amp; Slack-String Cusps</h2>
     <div class="card amber">
       <ul>
-        <li><strong>Restored Contiguous Backup &amp; Erase (Implemented):</strong> During drawstring drawing, a dashed cursor circle (<code>#qa-cursor-erase-circle</code>, radius <code>clamp(eraseRadius, 8, 0.62 * tetherLength)</code>) visualizes the active erase zone. Backing the cursor over the active tip (including fast sweeps via segment distance) contiguously rewinds trailing <code>strokePoints</code> from the tip without disturbing earlier crossed loops, while showing dashed slack-tether feedback between the erase boundary and the full tether radius.</li>
-        <li><strong>Stage 1 — Slack-State &amp; Incoming Tangent Memory:</strong> In <code>QuoraGestureMachine</code>, record the incoming unit draw direction <code>d_in</code> whenever the cursor enters the slack zone (<code>eraseR &lt; dist &lt; tetherLen</code>) or completes an erase rewind.</li>
-        <li><strong>Stage 2 — Direction Reversal Detection &amp; Live Telegraph:</strong> As the user pulls taut again in direction <code>d_out</code>, compute turn angle <code>theta = acos(dot(d_in, d_out))</code>. When <code>theta &gt;= cuspAngleThreshold</code> (e.g., 45°–55°), mark the current tip index in <code>cuspIndices</code> and preview an amber diamond cusp marker at <code>curTip</code> while slack.</li>
-        <li><strong>Stage 3 — Piecewise Cusp-Segmented Fitting:</strong> Split <code>strokePoints</code> at each index in <code>cuspIndices</code> before calling <code>CurveFitter.fit()</code>, fitting each smooth sub-chain independently so the corner vertex is preserved identically and adjacent Bézier control points remain non-collinear.</li>
-        <li><strong>Stage 4 — Persistent Cusp State Until Straightened:</strong> Flag the boundary <code>BezierVertex</code> with <code>isCusp = true</code> and retain independent incoming/outgoing tangent offsets in <code>UpdateControlPoints</code> across neighbor drags until explicitly straightened via the <code>C</code> hotkey or knot context menu.</li>
+        <li><strong>Implemented:</strong> Contiguous tip rewind inside dashed erase circle (<code>r &lt;= 0.62 * R</code>), slack-zone turn-angle cusp detection (`cuspIndices`), piecewise <code>CurveFitter</code> splitting, and persistent <code>BezierVertex.isCusp</code> handles.</li>
       </ul>
     </div>
   </div>
