@@ -103,84 +103,86 @@ class StudioSvgRenderer {
   }
 
   render(minViewportW = 0, minViewportH = 0) {
-      const state = this.engine.state;
-      const zScale = Math.max(0.1, state.zoom || 1.0);
-      const vpW = minViewportW || this.stageWrap.parentElement?.parentElement?.clientWidth || 0;
-      const vpH = minViewportH || this.stageWrap.parentElement?.parentElement?.clientHeight || 0;
-      const minW = Math.max(800, Math.ceil(vpW / Math.min(1, zScale)));
-      const minH = Math.max(500, Math.ceil(vpH / Math.min(1, zScale)));
+        const state = this.engine.state;
+        const zScale = Math.max(0.1, state.zoom || 1.0);
+        const vpW = minViewportW || this.stageWrap.parentElement?.parentElement?.clientWidth || 0;
+        const vpH = minViewportH || this.stageWrap.parentElement?.parentElement?.clientHeight || 0;
+        const minW = Math.max(800, Math.ceil(vpW / Math.min(1, zScale)));
+        const minH = Math.max(500, Math.ceil(vpH / Math.min(1, zScale)));
 
-      const bounds = StudioGeometry.computeStageBounds(state, minW, minH);
-      this.stageWrap.style.width = `${bounds.totalW}px`;
-      this.stageWrap.style.height = `${bounds.totalH}px`;
+        const bounds = StudioGeometry.computeStageBounds(state, minW, minH);
+        this.stageWrap.style.width = `${bounds.totalW}px`;
+        this.stageWrap.style.height = `${bounds.totalH}px`;
 
-      const sizeChanged = (this.sceneCanvas.width !== bounds.totalW || this.sceneCanvas.height !== bounds.totalH);
-      this.sceneCanvas.width = bounds.totalW;
-      this.sceneCanvas.height = bounds.totalH;
-      if (sizeChanged || !this.defs.firstChild) this._updateFilters(bounds.totalW, bounds.totalH);
+        const sizeChanged = (this.sceneCanvas.width !== bounds.totalW || this.sceneCanvas.height !== bounds.totalH);
+        this.sceneCanvas.width = bounds.totalW;
+        this.sceneCanvas.height = bounds.totalH;
+        if (sizeChanged || !this.defs.firstChild) this._updateFilters(bounds.totalW, bounds.totalH);
 
-      const ctx = this.sceneCanvas.getContext('2d');
-      ctx.clearRect(0, 0, bounds.totalW, bounds.totalH);
+        const ctx = this.sceneCanvas.getContext('2d');
+        ctx.clearRect(0, 0, bounds.totalW, bounds.totalH);
 
-      if (state.canvasBgMode === 'matte') {
-        ctx.fillStyle = state.canvasBgColor || '#090d16';
-        ctx.fillRect(0, 0, bounds.totalW, bounds.totalH);
-      }
-
-      (state.placedImages || []).forEach(plate => {
-        if (plate._hasAlphaEdits) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(plate.x, plate.y, plate.width, plate.height);
-          ctx.clip();
-          const sq = 10;
-          for (let cy = plate.y; cy < plate.y + plate.height; cy += sq) {
-            for (let cx = plate.x; cx < plate.x + plate.width; cx += sq) {
-              const odd = ((Math.floor((cx - plate.x) / sq) + Math.floor((cy - plate.y) / sq)) % 2) === 1;
-              ctx.fillStyle = odd ? '#1e293b' : '#0f172a';
-              ctx.fillRect(cx, cy, sq, sq);
-            }
-          }
-          ctx.restore();
+        if (state.canvasBgMode === 'matte') {
+          ctx.fillStyle = state.canvasBgColor || '#090d16';
+          ctx.fillRect(0, 0, bounds.totalW, bounds.totalH);
         }
-        ctx.save();
-        ctx.globalAlpha = plate.opacity !== undefined ? plate.opacity : 1.0;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-        ctx.shadowBlur = 12;
-        ctx.drawImage(plate.img, plate.x, plate.y, plate.width, plate.height);
-        ctx.restore();
-      });
 
-      this.paintLayer.innerHTML = '';
-      this.glowLayer.innerHTML = '';
-      this.shadowLayer.innerHTML = '';
-      this.strokeLayer.innerHTML = '';
-      this.textLayer.innerHTML = '';
-      this.controlsLayer.innerHTML = '';
+        (state.placedImages || []).forEach(plate => {
+          if (plate._hasAlphaEdits) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(plate.x, plate.y, plate.width, plate.height);
+            ctx.clip();
+            const sq = 10;
+            for (let cy = plate.y; cy < plate.y + plate.height; cy += sq) {
+              for (let cx = plate.x; cx < plate.x + plate.width; cx += sq) {
+                const odd = ((Math.floor((cx - plate.x) / sq) + Math.floor((cy - plate.y) / sq)) % 2) === 1;
+                ctx.fillStyle = odd ? '#1e293b' : '#0f172a';
+                ctx.fillRect(cx, cy, sq, sq);
+              }
+            }
+            ctx.restore();
+          }
+          ctx.save();
+          ctx.globalAlpha = plate.opacity !== undefined ? plate.opacity : 1.0;
+          if (state.showPlateShadow) {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            ctx.shadowBlur = 12;
+          }
+          ctx.drawImage(plate.img, plate.x, plate.y, plate.width, plate.height);
+          ctx.restore();
+        });
 
-      const z = state.cadStrokeMode ? (state.zoom || 1.0) : 1.0;
-      const invScale = 1 / (state.zoom || 1.0);
-      const p = state.prefs || {};
-      const selItem = this.engine.getSelectedItem();
+        this.paintLayer.innerHTML = '';
+        this.glowLayer.innerHTML = '';
+        this.shadowLayer.innerHTML = '';
+        this.strokeLayer.innerHTML = '';
+        this.textLayer.innerHTML = '';
+        this.controlsLayer.innerHTML = '';
 
-      (state.annotations || []).forEach(ann => {
-        if (ann.type === 'paint') this._renderPaint(ann);
-        else if (ann.type === 'curve') this._renderCurve(ann, z, p, selItem === ann);
-        else if (ann.type === 'circle_callout') this._renderCircleCallout(ann, z, selItem === ann);
-        else if (ann.type === 'box_callout') this._renderBoxCallout(ann, z, selItem === ann);
-        else if (ann.type === 'text_badge') this._renderTextBadge(ann, p, selItem === ann);
-      });
+        const z = state.cadStrokeMode ? (state.zoom || 1.0) : 1.0;
+        const invScale = 1 / (state.zoom || 1.0);
+        const p = state.prefs || {};
+        const selItem = this.engine.getSelectedItem();
 
-      if (selItem && selItem.type === 'curve') this._renderCurveControls(selItem, invScale);
-      if (selItem && (selItem.type === 'circle_callout' || selItem.type === 'box_callout')) this._renderCalloutGrips(selItem, invScale);
+        (state.annotations || []).forEach(ann => {
+          if (ann.type === 'paint') this._renderPaint(ann);
+          else if (ann.type === 'curve') this._renderCurve(ann, z, p, selItem === ann);
+          else if (ann.type === 'circle_callout') this._renderCircleCallout(ann, z, selItem === ann);
+          else if (ann.type === 'box_callout') this._renderBoxCallout(ann, z, selItem === ann);
+          else if (ann.type === 'text_badge') this._renderTextBadge(ann, p, selItem === ann);
+        });
 
-      const selImg = this.engine.getSelectedImage();
-      if (selImg) this._renderImageControls(selImg, invScale);
+        if (selItem && selItem.type === 'curve') this._renderCurveControls(selItem, invScale);
+        if (selItem && (selItem.type === 'circle_callout' || selItem.type === 'box_callout')) this._renderCalloutGrips(selItem, invScale);
 
-      if (state.exportRect && state.exportRect.width > 10 && state.exportRect.height > 10) {
-        this._renderExportBounds(state.exportRect, invScale);
+        const selImg = this.engine.getSelectedImage();
+        if (selImg) this._renderImageControls(selImg, invScale);
+
+        if (state.exportRect && state.exportRect.width > 10 && state.exportRect.height > 10) {
+          this._renderExportBounds(state.exportRect, invScale);
+        }
       }
-    }
   _renderPaint(ann) {
     const filterAttr = (ann.softness > 0) ? { filter: 'url(#qcs-brush-blur)' } : {};
     if (ann.shape === 'rect' && ann.bounds) {

@@ -347,242 +347,246 @@ class QuoraControlPanel {
   }
 
   _build() {
-      this._updaters = [];
-      const c = this.component;
-      const st = this.st;
-      const el = (tag, attrs, ...kids) => makeElement(tag, attrs || {}, ...kids);
-      const card = (title, ...children) => el('div', { className: 'qcp-card' },
-        [title ? el('h4', {}, title) : null, ...children].filter(Boolean));
-      const rowOf = (...kids) => el('div', { className: 'qcp-row' }, kids.filter(Boolean));
+        this._updaters = [];
+        const c = this.component;
+        const st = this.st;
+        const el = (tag, attrs, ...kids) => makeElement(tag, attrs || {}, ...kids);
+        const card = (title, ...children) => el('div', { className: 'qcp-card' },
+          [title ? el('h4', {}, title) : null, ...children].filter(Boolean));
+        const rowOf = (...kids) => el('div', { className: 'qcp-row' }, kids.filter(Boolean));
 
-      this._fileInput = el('input', {
-        type: 'file', accept: 'image/*', style: { display: 'none' },
-        onchange: (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            const img = new Image();
-            img.onload = () => c.addNewImagePlate(img, 60, 60);
-            img.src = ev.target.result;
-          };
-          reader.readAsDataURL(f);
-          e.target.value = '';
-        }
-      });
+        this._fileInput = el('input', {
+          type: 'file', accept: 'image/*', style: { display: 'none' },
+          onchange: (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              const img = new Image();
+              img.onload = () => c.addNewImagePlate(img, 60, 60);
+              img.src = ev.target.result;
+            };
+            reader.readAsDataURL(f);
+            e.target.value = '';
+          }
+        });
 
-      const status = el('div', { className: 'qcp-status' }, '');
-      this._updaters.push(() => {
-        const d = this._describe();
-        if (status.textContent !== d) status.textContent = d;
-      });
+        const status = el('div', { className: 'qcp-status' }, '');
+        this._updaters.push(() => {
+          const d = this._describe();
+          if (status.textContent !== d) status.textContent = d;
+        });
 
-      const toolSeg = this._seg(
-        [['curve', '🪢 Curve', 'Draw curves, arrows & callouts'], ['paint', '🖌️ Paint', 'Blockout masks & alpha eraser']],
-        () => st.activeTool, (id) => this._setTool(id)
-      );
-      const moveBtn = this._btn('✥ Move whole: OFF', 'Drag any curve/arrow/text to move the whole entity [M]', () => this._toggleMove());
-      this._updaters.push(() => {
-        moveBtn.classList.toggle('active', !!st.moveWholeMode);
-        moveBtn.textContent = `✥ Move whole: ${st.moveWholeMode ? 'ON' : 'OFF'}`;
-      });
-      const undoBtn = this._btn('↺ Undo', 'Remove the last annotation', () => c.undoLastAnnotation());
-      const toolsCard = card('Tool & Move', rowOf(toolSeg, undoBtn), rowOf(moveBtn));
+        const toolSeg = this._seg(
+          [['curve', '🪢 Curve', 'Draw curves, arrows & callouts'], ['paint', '🖌️ Paint', 'Blockout masks & alpha eraser']],
+          () => st.activeTool, (id) => this._setTool(id)
+        );
+        const moveBtn = this._btn('✥ Move whole: OFF', 'Drag any curve/arrow/text to move the whole entity [M]', () => this._toggleMove());
+        this._updaters.push(() => {
+          moveBtn.classList.toggle('active', !!st.moveWholeMode);
+          moveBtn.textContent = `✥ Move whole: ${st.moveWholeMode ? 'ON' : 'OFF'}`;
+        });
+        const undoBtn = this._btn('↺ Undo', 'Remove the last annotation', () => c.undoLastAnnotation());
+        const toolsCard = card('Tool & Move', rowOf(toolSeg, undoBtn), rowOf(moveBtn));
 
-      const needCurve = (b) => this._updaters.push(() => { b.disabled = !this._curve(); });
-      const flipBtn = this._btn('⇄ Flip ends', 'Swap arrowhead & text ends [X]', () => c.swapActiveCurveTerminals());
-      needCurve(flipBtn);
-      const loopBtn = this._btn('○ Loop', 'Close/open the curve as a ring [L]', () => c.toggleLoopMode());
-      needCurve(loopBtn);
-      this._updaters.push(() => loopBtn.classList.toggle('active', !!this._curve()?.isClosed));
-      const straightBtn = this._btn('📏 Straighten', 'Remove intermediate knots [S]', () => c.executeKeyInCommand('straighten'));
-      needCurve(straightBtn);
-      const addKnotBtn = this._btn('＋ Knot', 'Insert a knot on the active segment [+]', () => c.addKnotToActiveCurve());
-      needCurve(addKnotBtn);
-      const textBtn = this._btn('💬 Add / edit note', 'Type text on the selected curve or canvas [T]', () => c.triggerTextOnActiveOrCanvas());
-      const delAllBtn = this._btn('🗑 Delete entity', 'Delete the whole selected entity (curve + arrow + text)', () => c.deleteSelectedEntity({ wholeEntity: true }), 'danger');
-      this._updaters.push(() => { delAllBtn.disabled = !(st.selectedItem || st.activeImage); });
-      const entityCard = card('Selected Entity', status, rowOf(flipBtn, loopBtn, straightBtn), rowOf(addKnotBtn, textBtn), rowOf(delAllBtn));
+        const needCurve = (b) => this._updaters.push(() => { b.disabled = !this._curve(); });
+        const flipBtn = this._btn('⇄ Flip ends', 'Swap arrowhead & text ends [X]', () => c.swapActiveCurveTerminals());
+        needCurve(flipBtn);
+        const loopBtn = this._btn('○ Loop', 'Close/open the curve as a ring [L]', () => c.toggleLoopMode());
+        needCurve(loopBtn);
+        this._updaters.push(() => loopBtn.classList.toggle('active', !!this._curve()?.isClosed));
+        const straightBtn = this._btn('📏 Straighten', 'Remove intermediate knots [S]', () => c.executeKeyInCommand('straighten'));
+        needCurve(straightBtn);
+        const addKnotBtn = this._btn('＋ Knot', 'Insert a knot on the active segment [+]', () => c.addKnotToActiveCurve());
+        needCurve(addKnotBtn);
+        const textBtn = this._btn('💬 Add / edit note', 'Type text on the selected curve or canvas [T]', () => c.triggerTextOnActiveOrCanvas());
+        const delAllBtn = this._btn('🗑 Delete entity', 'Delete the whole selected entity (curve + arrow + text)', () => c.deleteSelectedEntity({ wholeEntity: true }), 'danger');
+        this._updaters.push(() => { delAllBtn.disabled = !(st.selectedItem || st.activeImage); });
+        const entityCard = card('Selected Entity', status, rowOf(flipBtn, loopBtn, straightBtn), rowOf(addKnotBtn, textBtn), rowOf(delAllBtn));
 
-      const knotLabel = el('span', { className: 'qcp-val', style: { textAlign: 'center', flex: '1' } }, 'No knot');
-      this._updaters.push(() => {
-        const k = this._knotInfo();
-        knotLabel.textContent = k ? `Knot #${k.idx + 1}/${k.curve.vertices.length}${k.knot.isCusp ? ' ◆ cusp' : ''}` : 'No knot';
-      });
-      const prevKnot = this._btn('◀', 'Previous knot [Shift+Tab]', () => c.executeKeyInCommand('next_knot', { shiftKey: true }));
-      const nextKnot = this._btn('▶', 'Next knot [Tab]', () => c.executeKeyInCommand('next_knot', { shiftKey: false }));
-      needCurve(prevKnot); needCurve(nextKnot);
-      const cuspBtn = this._btn('◆ Cusp', 'Toggle sharp corner on the active interior knot [C]', () => c.executeKeyInCommand('toggle_cusp'));
-      this._updaters.push(() => {
-        const k = this._knotInfo();
-        cuspBtn.disabled = !k;
-        cuspBtn.classList.toggle('active', !!k?.knot.isCusp);
-      });
-      const resetKnotBtn = this._btn('↺ Reset', 'Reset this knot to smooth defaults [R]', () => c.executeKeyInCommand('reset_knot'));
-      this._updaters.push(() => { resetKnotBtn.disabled = !this._knotInfo(); });
-      const delKnotBtn = this._btn('🗑 Delete knot', 'Delete the active knot', () => {
-        const cv = this._curve();
-        if (!cv) return;
-        if (cv.vertices.length > 2) c.deleteSelectedEntity({ knotIdx: c._activeKnotIdx });
-        else c.deleteSelectedEntity({ wholeEntity: true });
-      }, 'danger');
-      this._updaters.push(() => {
-        const k = this._knotInfo();
-        delKnotBtn.disabled = !k;
-        if (k) delKnotBtn.textContent = k.curve.vertices.length > 2 ? `🗑 Delete knot #${k.idx + 1}` : '🗑 Delete curve';
-      });
-
-      const applyKnot = () => {
-        const k = this._knotInfo();
-        if (!k) return;
-        c.commitCurveGeometryUpdate();
-        c.exposeBezierHandles(k.curve);
-      };
-      const curvSlider = this._slider('Curvature', 0.2, 3, 0.05,
-        () => this._knotInfo()?.knot.curvature ?? 1,
-        (v) => { const k = this._knotInfo(); if (k) { k.knot.curvature = v; applyKnot(); } },
-        (v) => v.toFixed(2), () => !!this._knotInfo());
-      const balSlider = this._slider('Balance', 0.1, 1.9, 0.05,
-        () => this._knotInfo()?.knot.balance ?? 1,
-        (v) => { const k = this._knotInfo(); if (k) { k.knot.balance = v; applyKnot(); } },
-        (v) => v.toFixed(2), () => !!this._knotInfo());
-      const tanSlider = this._slider('Tangent', -90, 90, 1,
-        () => Math.round((this._knotInfo()?.knot.tangentAngleOffset || 0) * 180 / Math.PI),
-        (deg) => {
+        const knotLabel = el('span', { className: 'qcp-val', style: { textAlign: 'center', flex: '1' } }, 'No knot');
+        this._updaters.push(() => {
           const k = this._knotInfo();
-          if (!k) return;
-          const rad = deg * Math.PI / 180;
-          k.knot.isExplicitTangent = Math.abs(rad) >= 0.0436;
-          k.knot.tangentAngleOffset = k.knot.isExplicitTangent ? rad : 0;
-          applyKnot();
-        },
-        (v) => `${v}°`, () => { const k = this._knotInfo(); return !!k && !k.knot.isCusp; });
-
-      const knotCard = card('Knot (active point)',
-        rowOf(prevKnot, knotLabel, nextKnot),
-        rowOf(cuspBtn, resetKnotBtn, delKnotBtn),
-        curvSlider, balSlider, tanSlider);
-
-      const styleSeg = this._seg([['classic', '🖋️ Ink'], ['neon', '💡 Neon']],
-        () => st.selectedItem?.lineStyle || st.lineStyle || 'classic',
-        (id) => c.setLineStyle(id));
-      const arrowSeg = this._seg([['none', 'Off'], ['tip', '➔ Tip'], ['tail', '⬅ Tail'], ['both', '↔']],
-        () => (this._curve() ? (this._curve().arrowEnd || 'none') : (st.arrowMode || (st.hasArrow ? 'tip' : 'none'))),
-        (id) => this._setArrow(id));
-      const tipStyleSeg = this._seg([['concave', 'Swept'], ['architectural', 'Arch'], ['dot', '● Dot']],
-        () => (this._curve() ? (this._curve().arrowStyle || 'concave') : (st.arrowStyle || 'concave')),
-        (id) => this._setArrowStyle(id));
-
-      const swatchBtns = [];
-      QuoraControlPanel.SWATCHES.forEach(hex => {
-        const b = el('button', {
-          className: 'qcp-swatch', title: hex,
-          style: { background: hex },
-          onclick: (e) => { e.stopPropagation(); this._applyColor(hex); this.refresh(); }
+          knotLabel.textContent = k ? `Knot #${k.idx + 1}/${k.curve.vertices.length}${k.knot.isCusp ? ' ◆ cusp' : ''}` : 'No knot';
         });
-        swatchBtns.push([hex, b]);
-      });
-      const wheelBtn = this._btn('🎨', 'Custom color wheel', (b) => c.launchColorPicker('curve', b));
-      this._updaters.push(() => {
-        const cur = (st.selectedItem?.color || st.currentColor || '').toLowerCase();
-        swatchBtns.forEach(([hex, b]) => b.classList.toggle('active', hex === cur));
-      });
-
-      const widthSlider = this._slider('Line width', 1, 20, 0.1,
-        () => this._curve()?.strokeWidth ?? st.curveStrokeWidth ?? 3.2,
-        (v) => this._setWidth(Math.round(v * 10) / 10),
-        (v) => `${(Math.round(v * 10) / 10)}px`);
-      const fontSlider = this._slider('Text size', 11, 48, 1,
-        () => this._textTarget()?.fontSize ?? st.fontSize ?? 20,
-        (v) => this._setFontSize(Math.round(v)),
-        (v) => `${Math.round(v)}px`);
-      const tetherSlider = this._slider('Tether lead', 12, 64, 2,
-        () => st.tetherLength || 32,
-        (v) => { st.tetherLength = v; this._prefs().tetherLength = v; this._savePrefs(); },
-        (v) => `${v}px`);
-
-      const styleCard = card('Style (selection + defaults)',
-        rowOf(styleSeg), rowOf(arrowSeg), rowOf(tipStyleSeg),
-        el('div', { className: 'qcp-row' }, [...swatchBtns.map(([, b]) => b), wheelBtn]),
-        widthSlider, fontSlider, tetherSlider);
-
-      const ta = el('textarea', {
-        className: 'qcp-text', placeholder: 'Select a curve or text, then type here…', spellcheck: 'false'
-      });
-      ta.addEventListener('input', () => {
-        const t = this._textTarget();
-        if (!t) return;
-        t.text = ta.value;
-        c.renderStage();
-      });
-      this._updaters.push(() => {
-        const t = this._textTarget();
-        ta.disabled = !t;
-        if (document.activeElement === ta) return;
-        const v = t ? (t.text || '') : '';
-        if (ta.value !== v) ta.value = v;
-      });
-      const frameSel = this._select(
-        [['bracket', '◺ Bracket'], ['box', '◻ Box'], ['pill', '💊 Pill'], ['none', 'Plain']],
-        () => this._textTarget()?.boxStyle || st.boxStyle || 'bracket',
-        (v) => {
-          st.boxStyle = v;
-          this._prefs().boxStyle = v;
-          this._savePrefs();
-          const t = this._textTarget();
-          if (t) t.boxStyle = v;
-          c.renderStage();
+        const prevKnot = this._btn('◀', 'Previous knot [Shift+Tab]', () => c.executeKeyInCommand('next_knot', { shiftKey: true }));
+        const nextKnot = this._btn('▶', 'Next knot [Tab]', () => c.executeKeyInCommand('next_knot', { shiftKey: false }));
+        needCurve(prevKnot); needCurve(nextKnot);
+        const cuspBtn = this._btn('◆ Cusp', 'Toggle sharp corner on the active interior knot [C]', () => c.executeKeyInCommand('toggle_cusp'));
+        this._updaters.push(() => {
+          const k = this._knotInfo();
+          cuspBtn.disabled = !k;
+          cuspBtn.classList.toggle('active', !!k?.knot.isCusp);
         });
-      const dockSel = this._select(
-        [['auto', 'Dock: auto'], ['left', 'Dock: left'], ['right', 'Dock: right'], ['top', 'Dock: top'], ['bottom', 'Dock: bottom']],
-        () => { const cv = this._curve(); return (cv && cv.manualEdge && cv.connectEdge) ? cv.connectEdge : 'auto'; },
-        (v) => {
+        const resetKnotBtn = this._btn('↺ Reset', 'Reset this knot to smooth defaults [R]', () => c.executeKeyInCommand('reset_knot'));
+        this._updaters.push(() => { resetKnotBtn.disabled = !this._knotInfo(); });
+        const delKnotBtn = this._btn('🗑 Delete knot', 'Delete the active knot', () => {
           const cv = this._curve();
           if (!cv) return;
-          cv.manualEdge = (v !== 'auto');
-          cv.connectEdge = (v === 'auto') ? null : v;
+          if (cv.vertices.length > 2) c.deleteSelectedEntity({ knotIdx: c._activeKnotIdx });
+          else c.deleteSelectedEntity({ wholeEntity: true });
+        }, 'danger');
+        this._updaters.push(() => {
+          const k = this._knotInfo();
+          delKnotBtn.disabled = !k;
+          if (k) delKnotBtn.textContent = k.curve.vertices.length > 2 ? `🗑 Delete knot #${k.idx + 1}` : '🗑 Delete curve';
+        });
+
+        const applyKnot = () => {
+          const k = this._knotInfo();
+          if (!k) return;
+          c.commitCurveGeometryUpdate();
+          c.exposeBezierHandles(k.curve);
+        };
+        const curvSlider = this._slider('Curvature', 0.2, 3, 0.05,
+          () => this._knotInfo()?.knot.curvature ?? 1,
+          (v) => { const k = this._knotInfo(); if (k) { k.knot.curvature = v; applyKnot(); } },
+          (v) => v.toFixed(2), () => !!this._knotInfo());
+        const balSlider = this._slider('Balance', 0.1, 1.9, 0.05,
+          () => this._knotInfo()?.knot.balance ?? 1,
+          (v) => { const k = this._knotInfo(); if (k) { k.knot.balance = v; applyKnot(); } },
+          (v) => v.toFixed(2), () => !!this._knotInfo());
+        const tanSlider = this._slider('Tangent', -90, 90, 1,
+          () => Math.round((this._knotInfo()?.knot.tangentAngleOffset || 0) * 180 / Math.PI),
+          (deg) => {
+            const k = this._knotInfo();
+            if (!k) return;
+            const rad = deg * Math.PI / 180;
+            k.knot.isExplicitTangent = Math.abs(rad) >= 0.0436;
+            k.knot.tangentAngleOffset = k.knot.isExplicitTangent ? rad : 0;
+            applyKnot();
+          },
+          (v) => `${v}°`, () => { const k = this._knotInfo(); return !!k && !k.knot.isCusp; });
+
+        const knotCard = card('Knot (active point)',
+          rowOf(prevKnot, knotLabel, nextKnot),
+          rowOf(cuspBtn, resetKnotBtn, delKnotBtn),
+          curvSlider, balSlider, tanSlider);
+
+        const styleSeg = this._seg([['classic', '🖋️ Ink'], ['neon', '💡 Neon']],
+          () => st.selectedItem?.lineStyle || st.lineStyle || 'classic',
+          (id) => c.setLineStyle(id));
+        const arrowSeg = this._seg([['none', 'Off'], ['tip', '➔ Tip'], ['tail', '⬅ Tail'], ['both', '↔']],
+          () => (this._curve() ? (this._curve().arrowEnd || 'none') : (st.arrowMode || (st.hasArrow ? 'tip' : 'none'))),
+          (id) => this._setArrow(id));
+        const tipStyleSeg = this._seg([['concave', 'Swept'], ['architectural', 'Arch'], ['dot', '● Dot']],
+          () => (this._curve() ? (this._curve().arrowStyle || 'concave') : (st.arrowStyle || 'concave')),
+          (id) => this._setArrowStyle(id));
+
+        const colorDot = el('span', {
+          style: { width: '13px', height: '13px', borderRadius: '3px', background: st.currentColor || '#00e676', border: '1.5px solid rgba(255,255,255,0.85)', display: 'inline-block' }
+        });
+        const colorPickerBtn = el('button', {
+          className: 'qcp-btn',
+          style: { display: 'inline-flex', alignItems: 'center', gap: '6px' },
+          title: 'Open your interactive Color Picker',
+          onclick: (e) => { e.stopPropagation(); c.launchColorPicker('curve', e.currentTarget); }
+        }, [colorDot, el('span', {}, 'Color')]);
+        this._updaters.push(() => {
+          colorDot.style.background = st.selectedItem?.color || st.currentColor || '#00e676';
+        });
+
+        const widthSlider = this._slider('Line width', 1, 20, 0.1,
+          () => this._curve()?.strokeWidth ?? st.curveStrokeWidth ?? 3.2,
+          (v) => this._setWidth(Math.round(v * 10) / 10),
+          (v) => `${(Math.round(v * 10) / 10)}px`);
+        const fontSlider = this._slider('Text size', 11, 48, 1,
+          () => this._textTarget()?.fontSize ?? st.fontSize ?? 20,
+          (v) => this._setFontSize(Math.round(v)),
+          (v) => `${Math.round(v)}px`);
+        const tetherSlider = this._slider('Tether lead', 12, 64, 2,
+          () => st.tetherLength || 32,
+          (v) => { st.tetherLength = v; this._prefs().tetherLength = v; this._savePrefs(); },
+          (v) => `${v}px`);
+
+        const styleCard = card('Style (selection + defaults)',
+          rowOf(styleSeg, colorPickerBtn), rowOf(arrowSeg), rowOf(tipStyleSeg),
+          widthSlider, fontSlider, tetherSlider);
+
+        const ta = el('textarea', {
+          className: 'qcp-text', placeholder: 'Select a curve or text, then type here…', spellcheck: 'false'
+        });
+        ta.addEventListener('input', () => {
+          const t = this._textTarget();
+          if (!t) return;
+          t.text = ta.value;
           c.renderStage();
-        },
-        () => !!this._curve());
-      const textCard = card('Callout Text', ta, rowOf(frameSel, dockSel));
+        });
+        this._updaters.push(() => {
+          const t = this._textTarget();
+          ta.disabled = !t;
+          if (document.activeElement === ta) return;
+          const v = t ? (t.text || '') : '';
+          if (ta.value !== v) ta.value = v;
+        });
+        const frameSel = this._select(
+          [['bracket', '◺ Bracket'], ['box', '◻ Box'], ['pill', '💊 Pill'], ['none', 'Plain']],
+          () => this._textTarget()?.boxStyle || st.boxStyle || 'bracket',
+          (v) => {
+            st.boxStyle = v;
+            this._prefs().boxStyle = v;
+            this._savePrefs();
+            const t = this._textTarget();
+            if (t) t.boxStyle = v;
+            c.renderStage();
+          });
+        const dockSel = this._select(
+          [['auto', 'Dock: auto'], ['left', 'Dock: left'], ['right', 'Dock: right'], ['top', 'Dock: top'], ['bottom', 'Dock: bottom']],
+          () => { const cv = this._curve(); return (cv && cv.manualEdge && cv.connectEdge) ? cv.connectEdge : 'auto'; },
+          (v) => {
+            const cv = this._curve();
+            if (!cv) return;
+            cv.manualEdge = (v !== 'auto');
+            cv.connectEdge = (v === 'auto') ? null : v;
+            c.renderStage();
+          },
+          () => !!this._curve());
+        const textCard = card('Callout Text', ta, rowOf(frameSel, dockSel));
 
-      const brushSel = this._select(
-        [['freehand', '🖌️ Freehand mask'], ['erase', '🧹 Erase image alpha'], ['rect', '◻ Rect mask'], ['oval', '⭕ Oval mask']],
-        () => st.brushMode || 'freehand', (v) => { st.brushMode = v; });
-      const sizeSlider = this._slider('Brush size', 8, 140, 1, () => st.brushSize, (v) => { st.brushSize = Math.round(v); }, (v) => `${Math.round(v)}px`);
-      const featherSlider = this._slider('Feather', 0, 25, 1, () => st.brushSoftness, (v) => { st.brushSoftness = Math.round(v); c.updateSvgBlurFilter(); }, (v) => `${Math.round(v)}px`);
-      const brushColor = el('input', {
-        type: 'color', value: st.brushColor || '#000000',
-        style: { width: '30px', height: '22px', padding: '0', border: '1px solid #475569', borderRadius: '4px', background: 'none', cursor: 'pointer' },
-        oninput: (e) => { st.brushColor = e.target.value; }
-      });
-      const paintCard = card('Paint / Mask', rowOf(brushSel, brushColor), sizeSlider, featherSlider);
-      this._updaters.push(() => { paintCard.style.display = (st.activeTool === 'paint') ? 'flex' : 'none'; });
+        const brushSel = this._select(
+          [['freehand', '🖌️ Freehand mask'], ['erase', '🧹 Erase image alpha'], ['rect', '◻ Rect mask'], ['oval', '⭕ Oval mask']],
+          () => st.brushMode || 'freehand', (v) => { st.brushMode = v; });
+        const sizeSlider = this._slider('Brush size', 8, 140, 1, () => st.brushSize, (v) => { st.brushSize = Math.round(v); }, (v) => `${Math.round(v)}px`);
+        const featherSlider = this._slider('Feather', 0, 25, 1, () => st.brushSoftness, (v) => { st.brushSoftness = Math.round(v); c.updateSvgBlurFilter(); }, (v) => `${Math.round(v)}px`);
+        const brushColorDot = el('span', {
+          style: { width: '13px', height: '13px', borderRadius: '3px', background: st.brushColor || '#000000', border: '1.5px solid #fff', display: 'inline-block' }
+        });
+        const brushColorBtn = el('button', {
+          className: 'qcp-btn',
+          style: { display: 'inline-flex', alignItems: 'center', gap: '5px' },
+          title: 'Choose Paint Color (Color Picker)',
+          onclick: (e) => { e.stopPropagation(); c.launchColorPicker('brush', e.currentTarget); }
+        }, [brushColorDot, el('span', {}, 'Color')]);
+        this._updaters.push(() => {
+          brushColorDot.style.background = st.brushColor || '#000000';
+        });
+        const paintCard = card('Paint / Mask', rowOf(brushSel, brushColorBtn), sizeSlider, featherSlider);
+        this._updaters.push(() => { paintCard.style.display = (st.activeTool === 'paint') ? 'flex' : 'none'; });
 
-      const copyBtn = this._btn('📋 Copy PNG', 'Copy composite PNG [Ctrl+C]', (b) => c.copyCompositeToClipboard(b, 'native', false), 'primary');
-      const saveBtn = this._btn('💾 Save', 'Save PNG file', (b) => c.copyCompositeToClipboard(b, 'native', true));
-      const areaBtn = this._btn('📐 Export area', 'Drag a custom export crop on the canvas', () => c.toggleExportAreaMode());
-      const imageBtn = this._btn('📁 Image', 'Add an image plate', () => this._fileInput.click());
-      const keyBgBtn = this._btn('🪄 Key BG', 'Hue-to-Alpha, Chroma Key & Soft-Edge Background Removal', () => {
-        if (typeof c.openMattingStudio === 'function') c.openMattingStudio();
-      });
-      const layersBtn = this._btn('📑 Layers', 'Layer hierarchy', () => c.openLayerHierarchyDialog());
-      const tunerBtn = this._btn('✨ Glow/Text', 'Typography, glow & export settings', () => c.openAestheticTunerDialog());
-      const keysBtn = this._btn('⌨️ Keys', 'Key-in matrix HUD', () => {
-        const h = document.getElementById('qa-keyin-matrix-hud');
-        if (h) h.style.display = (h.style.display === 'none') ? 'flex' : 'none';
-        else c.setupKeyInMatrixHud();
-      });
-      const diffBtn = this._btn('🧩 Spot Diff', 'Open the Spot-the-Difference comparator', () => c.openSpotDiffWorkflow());
-      const canvasCard = card('Canvas & Export',
-        rowOf(copyBtn, saveBtn, areaBtn), rowOf(imageBtn, keyBgBtn, layersBtn), rowOf(tunerBtn, keysBtn, diffBtn), this._fileInput);
+        const copyBtn = this._btn('📋 Copy PNG', 'Copy composite PNG [Ctrl+C]', (b) => c.copyCompositeToClipboard(b, 'native', false), 'primary');
+        const saveBtn = this._btn('💾 Save', 'Save PNG file', (b) => c.copyCompositeToClipboard(b, 'native', true));
+        const areaBtn = this._btn('📐 Export area', 'Drag a custom export crop on the canvas', () => c.toggleExportAreaMode());
+        const imageBtn = this._btn('📁 Image', 'Add an image plate', () => this._fileInput.click());
+        const keyBgBtn = this._btn('🪄 Key BG', 'Hue-to-Alpha, Chroma Key & Soft-Edge Background Removal', () => {
+          if (typeof c.openMattingStudio === 'function') c.openMattingStudio();
+        });
+        const layersBtn = this._btn('📑 Layers', 'Layer hierarchy', () => c.openLayerHierarchyDialog());
+        const tunerBtn = this._btn('✨ Glow/Text', 'Typography, glow & export settings', () => c.openAestheticTunerDialog());
+        const keysBtn = this._btn('⌨️ Keys', 'Key-in matrix HUD', () => {
+          const h = document.getElementById('qa-keyin-matrix-hud');
+          if (h) h.style.display = (h.style.display === 'none') ? 'flex' : 'none';
+          else c.setupKeyInMatrixHud();
+        });
+        const diffBtn = this._btn('🧩 Spot Diff', 'Open the Spot-the-Difference comparator', () => c.openSpotDiffWorkflow());
+        const canvasCard = card('Canvas & Export',
+          rowOf(copyBtn, saveBtn, areaBtn), rowOf(imageBtn, keyBgBtn, layersBtn), rowOf(tunerBtn, keysBtn, diffBtn), this._fileInput);
 
-      const hint = el('div', { className: 'qcp-hint' },
-        'M = move whole entity • Alt+drag text = reshape that end • Delete = knot under cursor • P = this panel');
+        const hint = el('div', { className: 'qcp-hint' },
+          'M = move whole entity • Alt+drag text = reshape that end • Delete = knot under cursor • P = this panel');
 
-      return el('div', { className: 'qcp-root' },
-        [toolsCard, entityCard, knotCard, styleCard, textCard, paintCard, canvasCard, hint]);
-    }
+        return el('div', { className: 'qcp-root' },
+          [toolsCard, entityCard, knotCard, styleCard, textCard, paintCard, canvasCard, hint]);
+      }
   _injectStyles() {
     if (typeof applyCss !== 'function') return;
     applyCss(`

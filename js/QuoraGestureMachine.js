@@ -132,11 +132,14 @@ class QuoraGestureMachine {
       if (this.tipPointIndicator) { this.tipPointIndicator.remove(); this.tipPointIndicator = null; }
       if (this.activeTetherLine) { this.activeTetherLine.remove(); this.activeTetherLine = null; }
       if (this.cuspMarkersGroup) { this.cuspMarkersGroup.remove(); this.cuspMarkersGroup = null; }
-      if (this.svgSurface && this.svgSurface._preview) { this.svgSurface._preview.remove(); this.svgSurface._preview = null; }
-      if (this.svgSurface && this.svgSurface._previewGlow) { this.svgSurface._previewGlow.remove(); this.svgSurface._previewGlow = null; }
-      if (this.svgSurface && this.svgSurface._previewArrow) { this.svgSurface._previewArrow.remove(); this.svgSurface._previewArrow = null; }
-      if (this.svgSurface && this.svgSurface._previewArrowShadow) { this.svgSurface._previewArrowShadow.remove(); this.svgSurface._previewArrowShadow = null; }
-      if (this.svgSurface && this.svgSurface._previewArrowGlow) { this.svgSurface._previewArrowGlow.remove(); this.svgSurface._previewArrowGlow = null; }
+      if (this.svgSurface) {
+        ['_preview', '_previewGlow', '_previewArrow', '_previewArrowShadow', '_previewArrowGlow', '_previewArrowTail', '_previewArrowTailShadow', '_previewArrowTailGlow'].forEach(k => {
+          if (this.svgSurface[k]) {
+            this.svgSurface[k].remove();
+            this.svgSurface[k] = null;
+          }
+        });
+      }
 
       this._prevCursorPt = null;
 
@@ -309,203 +312,204 @@ class QuoraGestureMachine {
             this.component.controlsLayer.appendChild(this.tipPointIndicator);
           }
         }
+
   onMouseMove(e) {
-    try {
-      const comp = this.component;
-      const st = comp.stageState;
-      const pt = this.getStagePt(e);
-      comp._lastStageMousePt = pt;
+      try {
+        const comp = this.component;
+        const st = comp.stageState;
+        const pt = this.getStagePt(e);
+        comp._lastStageMousePt = pt;
 
-      if (this._isDrawingExportRect && this._exportRectStart) {
-        const preview = document.getElementById('qa-export-rect-preview');
-        if (preview) {
-          preview.setAttribute('x', Math.min(this._exportRectStart[0], pt[0]));
-          preview.setAttribute('y', Math.min(this._exportRectStart[1], pt[1]));
-          preview.setAttribute('width', Math.abs(pt[0] - this._exportRectStart[0]));
-          preview.setAttribute('height', Math.abs(pt[1] - this._exportRectStart[1]));
+        if (this._isDrawingExportRect && this._exportRectStart) {
+          const preview = document.getElementById('qa-export-rect-preview');
+          if (preview) {
+            preview.setAttribute('x', Math.min(this._exportRectStart[0], pt[0]));
+            preview.setAttribute('y', Math.min(this._exportRectStart[1], pt[1]));
+            preview.setAttribute('width', Math.abs(pt[0] - this._exportRectStart[0]));
+            preview.setAttribute('height', Math.abs(pt[1] - this._exportRectStart[1]));
+          }
+          return;
         }
-        return;
-      }
 
-      if (this.isMarquee && this.marqueeStart) {
-        const box = document.getElementById('qa-marquee-box');
-        if (box) {
-          box.setAttribute('x', Math.min(this.marqueeStart[0], pt[0]));
-          box.setAttribute('y', Math.min(this.marqueeStart[1], pt[1]));
-          box.setAttribute('width', Math.abs(pt[0] - this.marqueeStart[0]));
-          box.setAttribute('height', Math.abs(pt[1] - this.marqueeStart[1]));
+        if (this.isMarquee && this.marqueeStart) {
+          const box = document.getElementById('qa-marquee-box');
+          if (box) {
+            box.setAttribute('x', Math.min(this.marqueeStart[0], pt[0]));
+            box.setAttribute('y', Math.min(this.marqueeStart[1], pt[1]));
+            box.setAttribute('width', Math.abs(pt[0] - this.marqueeStart[0]));
+            box.setAttribute('height', Math.abs(pt[1] - this.marqueeStart[1]));
+          }
+          return;
         }
-        return;
-      }
 
-      if (this._pendingBend) {
-        const b = this._pendingBend;
-        const dx = pt[0] - b.startPt[0], dy = pt[1] - b.startPt[1];
-        if (Math.hypot(dx, dy) > 3) {
-          b.didDrag = true;
-          if (b.isWholeMove) {
-            b.curve.vertices.forEach((v, idx) => {
-              const orig = b.originalVertices[idx];
-              if (orig) { v.point[0] = Math.round(orig[0] + dx); v.point[1] = Math.round(orig[1] + dy); }
-            });
-          } else {
-            if (!b.inserted) {
-              comp.strokeManager.addKnotOnCurve(b.curve, b.segIdx);
-              comp.exposeBezierHandles(b.curve);
-              b.inserted = true;
+        if (this._pendingBend) {
+          const b = this._pendingBend;
+          const dx = pt[0] - b.startPt[0], dy = pt[1] - b.startPt[1];
+          if (Math.hypot(dx, dy) > 3) {
+            b.didDrag = true;
+            if (b.isWholeMove) {
+              b.curve.vertices.forEach((v, idx) => {
+                const orig = b.originalVertices[idx];
+                if (orig) { v.point[0] = Math.round(orig[0] + dx); v.point[1] = Math.round(orig[1] + dy); }
+              });
+            } else {
+              if (!b.inserted) {
+                comp.strokeManager.addKnotOnCurve(b.curve, b.segIdx);
+                comp.exposeBezierHandles(b.curve);
+                b.inserted = true;
+              }
+              const k = b.curve.vertices[comp._activeKnotIdx];
+              if (k) { k.point[0] = pt[0]; k.point[1] = pt[1]; }
             }
-            const k = b.curve.vertices[comp._activeKnotIdx];
-            if (k) { k.point[0] = pt[0]; k.point[1] = pt[1]; }
+            comp.commitCurveGeometryUpdate();
           }
-          comp.commitCurveGeometryUpdate();
+          return;
         }
-        return;
-      }
 
-      const isPaint = st.activeTool === 'paint';
-      let ring = document.getElementById('qa-paint-cursor-ring');
-      if (isPaint) {
-        if (!ring) {
-          ring = makeElement('svg:circle', { id: 'qa-paint-cursor-ring', fill: 'none', style: { pointerEvents: 'none' } });
-          comp.controlsLayer.appendChild(ring);
-        }
-        const isErase = st.brushMode === 'erase';
-        ring.setAttribute('cx', pt[0]);
-        ring.setAttribute('cy', pt[1]);
-        ring.setAttribute('r', String((st.brushSize || 32) / 2));
-        ring.setAttribute('stroke', isErase ? '#00f2fe' : '#f59e0b');
-        ring.setAttribute('stroke-width', '1.4');
-        ring.setAttribute('stroke-dasharray', isErase ? '4,3' : 'none');
-      } else if (ring) {
-        ring.remove();
-      }
-
-      if (!this.isDrawing && !comp._isDrawingActive && !comp.isInteracting() && !comp._penNodes) {
-        if (!isPaint) {
-          this.updateSpatialHover(pt);
-          if (comp.knotManager) {
-            comp.knotManager.updateHoveredDeleteTarget(pt);
-            const curve = comp.getActiveCurve();
-            if (curve) comp.knotManager.updateDynamicMidpointCandidate(curve, comp.controlsLayer, st);
+        const isPaint = st.activeTool === 'paint';
+        let ring = document.getElementById('qa-paint-cursor-ring');
+        if (isPaint) {
+          if (!ring) {
+            ring = makeElement('svg:circle', { id: 'qa-paint-cursor-ring', fill: 'none', style: { pointerEvents: 'none' } });
+            comp.controlsLayer.appendChild(ring);
           }
+          const isErase = st.brushMode === 'erase';
+          ring.setAttribute('cx', pt[0]);
+          ring.setAttribute('cy', pt[1]);
+          ring.setAttribute('r', String((st.brushSize || 32) / 2));
+          ring.setAttribute('stroke', isErase ? '#00f2fe' : '#f59e0b');
+          ring.setAttribute('stroke-width', '1.4');
+          ring.setAttribute('stroke-dasharray', isErase ? '4,3' : 'none');
+        } else if (ring) {
+          ring.remove();
         }
-        return;
-      }
-      this.clearHoverHighlight();
-      if (!this.isDrawing) return;
-      if (isPaint) return this._handlePaintMove(pt);
 
-      const baseW = st.curveStrokeWidth || 3.2;
-      const z = st.cadStrokeMode ? (st.zoom || 1.0) : 1.0;
-      const isNeon = st.lineStyle === 'neon';
-      const curCol = st.currentColor || '#00e676';
-
-      if (e.shiftKey) {
-        this.hasExceededDeadzone = true;
-        if (this.deadzoneCircle) { this.deadzoneCircle.remove(); this.deadzoneCircle = null; }
-        if (this.cursorEraseCircle) this.cursorEraseCircle.style.display = 'none';
-        if (this.cuspMarkersGroup) this.cuspMarkersGroup.innerHTML = '';
-        this._prevCursorPt = pt;
-        this.strokePoints = [this.startPt, pt];
-        this.tetherState = { cuspIndices: [], inSlackRedirect: false, slackIncomingDir: null, cuspAngleDeg: 45 };
-        this._renderStrokePreview(`M ${this.startPt[0]} ${this.startPt[1]} L ${pt[0]} ${pt[1]}`, curCol, baseW, z, isNeon, false);
-        this._renderArrowPreview(st.hasArrow, this.startPt, pt, curCol, baseW, st.lineStyle);
-        return;
-      }
-
-      if (!this.hasExceededDeadzone && Math.hypot(pt[0] - this.startPt[0], pt[1] - this.startPt[1]) > 4) {
-        this.hasExceededDeadzone = true;
-        if (this.deadzoneCircle) { this.deadzoneCircle.remove(); this.deadzoneCircle = null; }
-      }
-      if (!this.hasExceededDeadzone) {
-        if (this.tipPointIndicator) {
-          this.tipPointIndicator.setAttribute('cx', this.startPt[0]);
-          this.tipPointIndicator.setAttribute('cy', this.startPt[1]);
+        if (!this.isDrawing && !comp._isDrawingActive && !comp.isInteracting() && !comp._penNodes) {
+          if (!isPaint) {
+            this.updateSpatialHover(pt);
+            if (comp.knotManager) {
+              comp.knotManager.updateHoveredDeleteTarget(pt);
+              const curve = comp.getActiveCurve();
+              if (curve) comp.knotManager.updateDynamicMidpointCandidate(curve, comp.controlsLayer, st);
+            }
+          }
+          return;
         }
+        this.clearHoverHighlight();
+        if (!this.isDrawing) return;
+        if (isPaint) return this._handlePaintMove(pt);
+
+        const baseW = st.curveStrokeWidth || 3.2;
+        const z = st.cadStrokeMode ? (st.zoom || 1.0) : 1.0;
+        const isNeon = st.lineStyle === 'neon';
+        const curCol = st.currentColor || '#00e676';
+
+        if (e.shiftKey) {
+          this.hasExceededDeadzone = true;
+          if (this.deadzoneCircle) { this.deadzoneCircle.remove(); this.deadzoneCircle = null; }
+          if (this.cursorEraseCircle) this.cursorEraseCircle.style.display = 'none';
+          if (this.cuspMarkersGroup) this.cuspMarkersGroup.innerHTML = '';
+          this._prevCursorPt = pt;
+          this.strokePoints = [this.startPt, pt];
+          this.tetherState = { cuspIndices: [], inSlackRedirect: false, slackIncomingDir: null, cuspAngleDeg: 45 };
+          this._renderStrokePreview(`M ${this.startPt[0]} ${this.startPt[1]} L ${pt[0]} ${pt[1]}`, curCol, baseW, z, isNeon, false);
+          this._renderArrowPreview(st.hasArrow, this.startPt, pt, curCol, baseW, st.lineStyle, this.strokePoints);
+          return;
+        }
+
+        if (!this.hasExceededDeadzone && Math.hypot(pt[0] - this.startPt[0], pt[1] - this.startPt[1]) > 4) {
+          this.hasExceededDeadzone = true;
+          if (this.deadzoneCircle) { this.deadzoneCircle.remove(); this.deadzoneCircle = null; }
+        }
+        if (!this.hasExceededDeadzone) {
+          if (this.tipPointIndicator) {
+            this.tipPointIndicator.setAttribute('cx', this.startPt[0]);
+            this.tipPointIndicator.setAttribute('cy', this.startPt[1]);
+          }
+          this._prevCursorPt = pt;
+          return;
+        }
+
+        const tetherLen = st.tetherLength || 32;
+        const baseEraseR = st.eraseRadius || 20;
+        const eraseR = Math.max(8, Math.min(baseEraseR, Math.round(tetherLen * 0.62)));
+
+        if (!this.cursorEraseCircle) {
+          this.cursorEraseCircle = makeElement('svg:circle', {
+            id: 'qa-cursor-erase-circle', fill: 'rgba(255, 255, 255, 0.03)',
+            stroke: 'rgba(255, 255, 255, 0.5)', style: { pointerEvents: 'none' }
+          });
+          comp.controlsLayer.appendChild(this.cursorEraseCircle);
+        }
+        this.cursorEraseCircle.style.display = 'block';
+        this.cursorEraseCircle.setAttribute('cx', pt[0]);
+        this.cursorEraseCircle.setAttribute('cy', pt[1]);
+        this.cursorEraseCircle.setAttribute('r', String(eraseR));
+        this.cursorEraseCircle.setAttribute('stroke-width', String(1.2 / z));
+        this.cursorEraseCircle.setAttribute('stroke-dasharray', `${3 / z},${3 / z}`);
+
+        if (!this.activeTetherLine) {
+          this.activeTetherLine = makeElement('svg:line', { id: 'qa-drawstring-line', stroke: 'rgba(255, 255, 255, 0.85)', 'stroke-width': '1.8' });
+          comp.controlsLayer.appendChild(this.activeTetherLine);
+        }
+
+        if (e.ctrlKey || e.metaKey) {
+          comp._clutchActive = true;
+          const last = this.strokePoints[this.strokePoints.length - 1];
+          const newR = Math.max(12, Math.min(180, Math.hypot(pt[0] - last[0], pt[1] - last[1])));
+          st.tetherLength = Math.round(newR);
+          this.cursorEraseCircle.setAttribute('r', String(Math.max(8, Math.min(baseEraseR, Math.round(newR * 0.62)))));
+          this.cursorEraseCircle.setAttribute('stroke', 'rgba(255, 215, 0, 0.55)');
+          this.activeTetherLine.setAttribute('x1', last[0]);
+          this.activeTetherLine.setAttribute('y1', last[1]);
+          this.activeTetherLine.setAttribute('x2', pt[0]);
+          this.activeTetherLine.setAttribute('y2', pt[1]);
+          this.activeTetherLine.setAttribute('stroke', '#ffd700');
+          this.activeTetherLine.setAttribute('stroke-dasharray', '3,3');
+          this._prevCursorPt = pt;
+          comp.showKnotToast(`⏸️ Tether: ${Math.round(newR)}px (Hold Ctrl)`);
+          return;
+        }
+        comp._clutchActive = false;
+
+        const step = StudioGeometry.stepDrawstringTether(this.strokePoints, pt, tetherLen, eraseR, this._prevCursorPt, this.tetherState);
         this._prevCursorPt = pt;
-        return;
-      }
-
-      const tetherLen = st.tetherLength || 32;
-      const baseEraseR = st.eraseRadius || 20;
-      const eraseR = Math.max(8, Math.min(baseEraseR, Math.round(tetherLen * 0.62)));
-
-      if (!this.cursorEraseCircle) {
-        this.cursorEraseCircle = makeElement('svg:circle', {
-          id: 'qa-cursor-erase-circle', fill: 'rgba(255, 255, 255, 0.03)',
-          stroke: 'rgba(255, 255, 255, 0.5)', style: { pointerEvents: 'none' }
+        this.strokePoints = step.points;
+        Object.assign(this.tetherState, {
+          cuspIndices: step.cuspIndices,
+          inSlackRedirect: step.inSlackRedirect,
+          slackIncomingDir: step.slackIncomingDir
         });
-        comp.controlsLayer.appendChild(this.cursorEraseCircle);
-      }
-      this.cursorEraseCircle.style.display = 'block';
-      this.cursorEraseCircle.setAttribute('cx', pt[0]);
-      this.cursorEraseCircle.setAttribute('cy', pt[1]);
-      this.cursorEraseCircle.setAttribute('r', String(eraseR));
-      this.cursorEraseCircle.setAttribute('stroke-width', String(1.2 / z));
-      this.cursorEraseCircle.setAttribute('stroke-dasharray', `${3 / z},${3 / z}`);
 
-      if (!this.activeTetherLine) {
-        this.activeTetherLine = makeElement('svg:line', { id: 'qa-drawstring-line', stroke: 'rgba(255, 255, 255, 0.85)', 'stroke-width': '1.8' });
-        comp.controlsLayer.appendChild(this.activeTetherLine);
-      }
+        const { curTip, didRewind, isSlack } = step;
+        if (this.tipPointIndicator) {
+          this.tipPointIndicator.setAttribute('cx', curTip[0]);
+          this.tipPointIndicator.setAttribute('cy', curTip[1]);
+          this.tipPointIndicator.setAttribute('stroke', didRewind ? '#f59e0b' : '#00e676');
+        }
 
-      if (e.ctrlKey || e.metaKey) {
-        comp._clutchActive = true;
-        const last = this.strokePoints[this.strokePoints.length - 1];
-        const newR = Math.max(12, Math.min(180, Math.hypot(pt[0] - last[0], pt[1] - last[1])));
-        st.tetherLength = Math.round(newR);
-        this.cursorEraseCircle.setAttribute('r', String(Math.max(8, Math.min(baseEraseR, Math.round(newR * 0.62)))));
-        this.cursorEraseCircle.setAttribute('stroke', 'rgba(255, 215, 0, 0.55)');
-        this.activeTetherLine.setAttribute('x1', last[0]);
-        this.activeTetherLine.setAttribute('y1', last[1]);
+        this.activeTetherLine.setAttribute('x1', curTip[0]);
+        this.activeTetherLine.setAttribute('y1', curTip[1]);
         this.activeTetherLine.setAttribute('x2', pt[0]);
         this.activeTetherLine.setAttribute('y2', pt[1]);
-        this.activeTetherLine.setAttribute('stroke', '#ffd700');
-        this.activeTetherLine.setAttribute('stroke-dasharray', '3,3');
-        this._prevCursorPt = pt;
-        comp.showKnotToast(`⏸️ Tether: ${Math.round(newR)}px (Hold Ctrl)`);
-        return;
+        this.activeTetherLine.setAttribute('stroke', didRewind ? '#f59e0b' : (isSlack ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.9)'));
+        this.activeTetherLine.setAttribute('stroke-dasharray', isSlack ? `${3 / z},${3 / z}` : 'none');
+
+        this.cursorEraseCircle.setAttribute('stroke', didRewind ? '#f59e0b' : 'rgba(255, 255, 255, 0.5)');
+        this.cursorEraseCircle.setAttribute('fill', didRewind ? 'rgba(245, 158, 11, 0.14)' : 'rgba(255, 255, 255, 0.03)');
+
+        this._updateCuspMarkers(step.cuspIndices, curTip, step.pendingCusp, 1 / (st.zoom || 1.0));
+
+        const isLoopClosing = this.strokePoints.length > 8 && Math.hypot(curTip[0] - this.startPt[0], curTip[1] - this.startPt[1]) < 24;
+        const ptsForSpline = isLoopClosing ? [...this.strokePoints, [this.startPt[0], this.startPt[1]]] : (this.strokePoints.length === 1 ? [curTip, curTip] : this.strokePoints);
+        const strokeColor = isLoopClosing ? '#00f2fe' : curCol;
+
+        this._renderStrokePreview(this.getSmoothPath(ptsForSpline), strokeColor, baseW, z, isNeon, isLoopClosing);
+        this._renderArrowPreview(st.hasArrow && !isLoopClosing && this.strokePoints.length >= 2, ptsForSpline[0], ptsForSpline[1], strokeColor, baseW, st.lineStyle, ptsForSpline);
+      } catch (err) {
+        QuoraLogger.getInstance().log('error', 1, 'Error in onMouseMove: ' + err.message);
       }
-      comp._clutchActive = false;
-
-      const step = StudioGeometry.stepDrawstringTether(this.strokePoints, pt, tetherLen, eraseR, this._prevCursorPt, this.tetherState);
-      this._prevCursorPt = pt;
-      this.strokePoints = step.points;
-      Object.assign(this.tetherState, {
-        cuspIndices: step.cuspIndices,
-        inSlackRedirect: step.inSlackRedirect,
-        slackIncomingDir: step.slackIncomingDir
-      });
-
-      const { curTip, didRewind, isSlack } = step;
-      if (this.tipPointIndicator) {
-        this.tipPointIndicator.setAttribute('cx', curTip[0]);
-        this.tipPointIndicator.setAttribute('cy', curTip[1]);
-        this.tipPointIndicator.setAttribute('stroke', didRewind ? '#f59e0b' : '#00e676');
-      }
-
-      this.activeTetherLine.setAttribute('x1', curTip[0]);
-      this.activeTetherLine.setAttribute('y1', curTip[1]);
-      this.activeTetherLine.setAttribute('x2', pt[0]);
-      this.activeTetherLine.setAttribute('y2', pt[1]);
-      this.activeTetherLine.setAttribute('stroke', didRewind ? '#f59e0b' : (isSlack ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.9)'));
-      this.activeTetherLine.setAttribute('stroke-dasharray', isSlack ? `${3 / z},${3 / z}` : 'none');
-
-      this.cursorEraseCircle.setAttribute('stroke', didRewind ? '#f59e0b' : 'rgba(255, 255, 255, 0.5)');
-      this.cursorEraseCircle.setAttribute('fill', didRewind ? 'rgba(245, 158, 11, 0.14)' : 'rgba(255, 255, 255, 0.03)');
-
-      this._updateCuspMarkers(step.cuspIndices, curTip, step.pendingCusp, 1 / (st.zoom || 1.0));
-
-      const isLoopClosing = this.strokePoints.length > 8 && Math.hypot(curTip[0] - this.startPt[0], curTip[1] - this.startPt[1]) < 24;
-      const ptsForSpline = isLoopClosing ? [...this.strokePoints, [this.startPt[0], this.startPt[1]]] : (this.strokePoints.length === 1 ? [curTip, curTip] : this.strokePoints);
-      const strokeColor = isLoopClosing ? '#00f2fe' : curCol;
-
-      this._renderStrokePreview(this.getSmoothPath(ptsForSpline), strokeColor, baseW, z, isNeon, isLoopClosing);
-      this._renderArrowPreview(st.hasArrow && !isLoopClosing && this.strokePoints.length >= 2, ptsForSpline[0], ptsForSpline[1], strokeColor, baseW, st.lineStyle);
-    } catch (err) {
-      QuoraLogger.getInstance().log('error', 1, 'Error in onMouseMove: ' + err.message);
     }
-  }
   onMouseUp(e) {
         if (this._isDrawingExportRect && this._exportRectStart) {
           this._isDrawingExportRect = false;
@@ -820,28 +824,43 @@ class QuoraGestureMachine {
     svg._preview.style.filter = 'none';
   }
 
-  _renderArrowPreview(show, p0, p1, color, baseW, lineStyle) {
+  _renderArrowPreview(show, p0, p1, color, baseW, lineStyle, ptsForSpline = null) {
       const comp = this.component;
       const svg = this.svgSurface;
-      if (svg._previewArrow) { svg._previewArrow.remove(); svg._previewArrow = null; }
-      if (svg._previewArrowShadow) { svg._previewArrowShadow.remove(); svg._previewArrowShadow = null; }
-      if (svg._previewArrowGlow) { svg._previewArrowGlow.remove(); svg._previewArrowGlow = null; }
-      if (!show || !p0 || !p1) return;
+      ['_previewArrow', '_previewArrowShadow', '_previewArrowGlow', '_previewArrowTail', '_previewArrowTailShadow', '_previewArrowTailGlow'].forEach(k => {
+        if (svg[k]) { svg[k].remove(); svg[k] = null; }
+      });
+      if (!show) return;
 
-      const dHead = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
-      const tangent = [(p1[0] - p0[0]) / dHead, (p1[1] - p0[1]) / dHead];
+      const mode = comp.stageState.arrowMode || 'tip';
+      if (mode === 'none') return;
       const arrowStyle = comp.stageState.arrowStyle || 'concave';
-      const arrow = comp.strokeManager.renderConcaveArrowhead(p0, tangent, color, 2.0, baseW, lineStyle, arrowStyle);
-      if (arrow.shadow) {
-        svg._previewArrowShadow = arrow.shadow;
-        comp.shadowLayer.appendChild(arrow.shadow);
+
+      const mountPreview = (pt, refPt, suffix) => {
+        if (!pt || !refPt) return;
+        const dLen = Math.hypot(refPt[0] - pt[0], refPt[1] - pt[1]) || 1;
+        const tangent = [(refPt[0] - pt[0]) / dLen, (refPt[1] - pt[1]) / dLen];
+        const arrow = comp.strokeManager.renderConcaveArrowhead(pt, tangent, color, 2.0, baseW, lineStyle, arrowStyle);
+        if (arrow.shadow) {
+          svg[`_previewArrow${suffix}Shadow`] = arrow.shadow;
+          comp.shadowLayer.appendChild(arrow.shadow);
+        }
+        if (arrow.glow) {
+          svg[`_previewArrow${suffix}Glow`] = arrow.glow;
+          comp.glowLayer.appendChild(arrow.glow);
+        }
+        svg[`_previewArrow${suffix}`] = arrow.foreground;
+        comp.strokeLayer.appendChild(arrow.foreground);
+      };
+
+      if (mode === 'tip' || mode === 'both') {
+        mountPreview(p0, p1, '');
       }
-      if (arrow.glow) {
-        svg._previewArrowGlow = arrow.glow;
-        comp.glowLayer.appendChild(arrow.glow);
+      if (mode === 'tail' || mode === 'both') {
+        const pts = ptsForSpline && ptsForSpline.length >= 2 ? ptsForSpline : [p0, p1];
+        const n = pts.length;
+        mountPreview(pts[n - 1], pts[n - 2], 'Tail');
       }
-      svg._previewArrow = arrow.foreground;
-      comp.strokeLayer.appendChild(arrow.foreground);
     }
   _updateCuspMarkers(cuspIndices, curTip, pendingCusp, invScale) {
     if (!this.cuspMarkersGroup) {

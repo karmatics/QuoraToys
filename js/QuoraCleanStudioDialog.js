@@ -377,162 +377,172 @@ class QuoraCleanStudioDialog {
   }
 
   _renderInspector() {
-      this.inspectorBar.innerHTML = '';
-      const state = this.engine.state;
-      const selItem = this.engine.getSelectedItem();
-      const selImg = this.engine.getSelectedImage();
-      const activeTool = state.activeTool;
+        this.inspectorBar.innerHTML = '';
+        const state = this.engine.state;
+        const selItem = this.engine.getSelectedItem();
+        const selImg = this.engine.getSelectedImage();
+        const activeTool = state.activeTool;
 
-      const addSeg = (options, current, onPick) => {
-        const seg = makeElement('div', { className: 'qcs-seg' });
-        options.forEach(o => {
-          seg.appendChild(makeElement('button', {
-            className: `qcs-seg-btn ${current === o.id ? 'active' : ''}`,
-            onclick: () => onPick(o.id)
-          }, o.label));
-        });
-        return seg;
-      };
+        const addSeg = (options, current, onPick) => {
+          const seg = makeElement('div', { className: 'qcs-seg' });
+          options.forEach(o => {
+            seg.appendChild(makeElement('button', {
+              className: `qcs-seg-btn ${current === o.id ? 'active' : ''}`,
+              onclick: () => onPick(o.id)
+            }, o.label));
+          });
+          return seg;
+        };
 
-      if (selImg) {
-        this.inspectorBar.append(
-          makeElement('span', { style: { fontSize: '11px', color: '#00f2fe', fontWeight: 'bold' } }, `🖼️ Image (${selImg.width}×${selImg.height})`),
-          makeElement('button', { className: 'qcs-btn', style: { color: '#00e676' }, onclick: () => this._openMattingStudio(selImg) }, '🪄 Key BG'),
-          makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.clone') }, '⧉ Clone'),
-          makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.toggleOpacity') }, selImg.opacity === 0.5 ? '◐ 50%' : '● 100%'),
-          makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.reorder', 1) }, '▲'),
-          makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.reorder', -1) }, '▼'),
-          makeElement('button', { className: 'qcs-btn', style: { color: '#ff7b72' }, onclick: () => this.engine.runCommand('selection.delete') }, '🗑️')
-        );
-        return;
-      }
-
-      if (activeTool === 'paint' && !selItem) {
-        const sizeLbl = makeElement('span', { style: { fontSize: '10.5px', color: '#f59e0b', minWidth: '34px' } }, `${state.brushSize}px`);
-        const sizeSlider = makeElement('input', {
-          type: 'range', min: '8', max: '120', value: String(state.brushSize),
-          style: { width: '76px', accentColor: '#f59e0b' },
-          oninput: (e) => { state.brushSize = parseInt(e.target.value, 10); sizeLbl.textContent = `${state.brushSize}px`; }
-        });
-        const colorInput = makeElement('input', {
-          type: 'color', value: state.brushColor,
-          style: { width: '22px', height: '20px', border: 'none', background: 'none', cursor: 'pointer' },
-          oninput: (e) => { state.brushColor = e.target.value; }
-        });
-
-        this.inspectorBar.append(
-          addSeg([
-            { id: 'freehand', label: '🖌️ Mask' },
-            { id: 'erase', label: '🧹 Erase Alpha' },
-            { id: 'rect', label: '◻ Rect' },
-            { id: 'oval', label: '⭕ Oval' }
-          ], state.brushMode, (id) => { state.brushMode = id; this._renderInspector(); }),
-          sizeSlider, sizeLbl, colorInput
-        );
-        return;
-      }
-
-      const showControls = selItem || ['curve', 'arrow', 'circle', 'rect', 'text'].includes(activeTool);
-      if (!showControls) {
-        this.inspectorBar.append(
-          makeElement('span', { style: { fontSize: '11px', color: '#94a3b8' } },
-            'Drop or Ctrl+V an image • Pick a tool on the left • Space+Drag pan • Scroll zoom'
-          )
-        );
-        return;
-      }
-
-      const swatches = ['#00e676', '#00f2fe', '#ffd700', '#ff2d55', '#c084fc', '#ffffff'];
-      const curCol = (selItem?.color || state.currentColor || '#00e676').toLowerCase();
-      const swatchRow = makeElement('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } });
-      swatches.forEach(hex => {
-        swatchRow.appendChild(makeElement('button', {
-          className: `qcs-swatch ${curCol === hex ? 'active' : ''}`,
-          style: { background: hex, color: hex },
-          onclick: () => this.engine.runCommand('style.setColor', hex)
-        }));
-      });
-      swatchRow.appendChild(makeElement('button', {
-        className: 'qcs-btn', style: { padding: '2px 7px' }, title: 'Custom Color Wheel',
-        onclick: (e) => this._openColorWheel(e.currentTarget)
-      }, '🎨'));
-      this.inspectorBar.appendChild(swatchRow);
-
-      const isTextOnly = (selItem?.type === 'text_badge') || (!selItem && activeTool === 'text');
-      this.inspectorBar.appendChild(addSeg(
-        [{ id: 'classic', label: 'Ink' }, { id: 'neon', label: 'Neon' }],
-        selItem?.lineStyle || state.lineStyle,
-        (v) => this.engine.runCommand('style.setLineStyle', v)
-      ));
-
-      if (!isTextOnly) {
-        if (selItem?.type === 'curve' || (!selItem && (activeTool === 'curve' || activeTool === 'arrow'))) {
-          this.inspectorBar.appendChild(addSeg(
-            [{ id: 'none', label: 'Off' }, { id: 'tip', label: '➔ Tip' }, { id: 'tail', label: '⬅ Tail' }, { id: 'both', label: '↔' }],
-            selItem?.arrowEnd || state.arrowMode,
-            (v) => this.engine.runCommand('style.setArrowMode', v)
-          ));
-          this.inspectorBar.appendChild(addSeg(
-            [{ id: 'concave', label: 'Swept' }, { id: 'architectural', label: 'Arch' }, { id: 'dot', label: '● Dot' }],
-            selItem?.arrowStyle || state.arrowStyle || 'concave',
-            (v) => this.engine.runCommand('style.setArrowStyle', v)
-          ));
+        if (selImg) {
+          this.inspectorBar.append(
+            makeElement('span', { style: { fontSize: '11px', color: '#00f2fe', fontWeight: 'bold' } }, `🖼️ Image (${selImg.width}×${selImg.height})`),
+            makeElement('button', { className: 'qcs-btn', style: { color: '#00e676' }, onclick: () => this._openMattingStudio(selImg) }, '🪄 Key BG'),
+            makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.clone') }, '⧉ Clone'),
+            makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.toggleOpacity') }, selImg.opacity === 0.5 ? '◐ 50%' : '● 100%'),
+            makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.reorder', 1) }, '▲'),
+            makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('image.reorder', -1) }, '▼'),
+            makeElement('button', { className: 'qcs-btn', style: { color: '#ff7b72' }, onclick: () => this.engine.runCommand('selection.delete') }, '🗑️')
+          );
+          return;
         }
 
-        this.inspectorBar.appendChild(makeElement('div', { className: 'qcs-seg' }, [
-          makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepWidth', -0.5) }, '−'),
-          makeElement('span', { style: { fontSize: '10.5px', color: '#00f2fe', padding: '0 4px', fontWeight: 'bold' } }, `${selItem?.strokeWidth || state.strokeWidth}px`),
-          makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepWidth', 0.5) }, '+')
-        ]));
-      }
+        if (activeTool === 'paint' && !selItem) {
+          const sizeLbl = makeElement('span', { style: { fontSize: '10.5px', color: '#f59e0b', minWidth: '34px' } }, `${state.brushSize}px`);
+          const sizeSlider = makeElement('input', {
+            type: 'range', min: '8', max: '120', value: String(state.brushSize),
+            style: { width: '76px', accentColor: '#f59e0b' },
+            oninput: (e) => { state.brushSize = parseInt(e.target.value, 10); sizeLbl.textContent = `${state.brushSize}px`; }
+          });
+          const brushDot = makeElement('span', {
+            style: { width: '13px', height: '13px', borderRadius: '3px', background: state.brushColor, border: '1px solid #fff', display: 'inline-block' }
+          });
+          const brushColorBtn = makeElement('button', {
+            className: 'qcs-btn',
+            title: 'Choose Mask Color (Color Picker)',
+            onclick: (e) => {
+              if (typeof ColorPicker === 'undefined') return;
+              if (!this._colorPicker) this._colorPicker = new ColorPicker();
+              this._colorPicker.openSmartPicker(e.currentTarget, state.brushColor || 'rgb(0,0,0)', (newCol) => {
+                state.brushColor = newCol;
+                brushDot.style.background = newCol;
+              });
+            }
+          }, [brushDot, 'Color']);
 
-      if (selItem?.type === 'curve' || selItem?.type === 'text_badge' || activeTool === 'text') {
-        this.inspectorBar.appendChild(makeElement('div', { className: 'qcs-seg' }, [
-          makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepFontSize', -2) }, 'A-'),
-          makeElement('span', { style: { fontSize: '10.5px', color: '#ffd700', padding: '0 4px', fontWeight: 'bold' } }, `${selItem?.fontSize || state.fontSize}px`),
-          makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepFontSize', 2) }, 'A+')
-        ]));
-      }
-
-      if (selItem?.type === 'curve') {
-        const activeK = selItem.vertices?.[state.activeKnotIdx];
-        const hasInterior = selItem.vertices && selItem.vertices.length >= 3;
-        this.inspectorBar.append(
-          makeElement('button', { className: `qcs-btn ${selItem.isClosed ? 'active' : ''}`, onclick: () => this.engine.runCommand('curve.toggleLoop') }, '○ Loop'),
-          makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('curve.flipTerminals') }, '⇄ Flip')
-        );
-        if (hasInterior) {
-          this.inspectorBar.appendChild(makeElement('button', {
-            className: `qcs-btn ${activeK?.isCusp ? 'active' : ''}`,
-            style: activeK?.isCusp ? { color: '#f59e0b', borderColor: '#f59e0b' } : {},
-            title: 'Toggle sharp cusp / smooth point on active interior knot [C] (or Alt+Drag handle)',
-            onclick: () => this.engine.runCommand('curve.toggleCusp')
-          }, activeK?.isCusp ? '◆ Cusp' : '● Smooth'));
+          this.inspectorBar.append(
+            addSeg([
+              { id: 'freehand', label: '🖌️ Mask' },
+              { id: 'erase', label: '🧹 Erase Alpha' },
+              { id: 'rect', label: '◻ Rect' },
+              { id: 'oval', label: '⭕ Oval' }
+            ], state.brushMode, (id) => { state.brushMode = id; this._renderInspector(); }),
+            sizeSlider, sizeLbl, brushColorBtn
+          );
+          return;
         }
-        this.inspectorBar.appendChild(makeElement('button', {
+
+        const showControls = selItem || ['curve', 'arrow', 'circle', 'rect', 'text'].includes(activeTool);
+        if (!showControls) {
+          this.inspectorBar.append(
+            makeElement('span', { style: { fontSize: '11px', color: '#94a3b8' } },
+              'Drop or Ctrl+V an image • Pick a tool on the left • Space+Drag pan • Scroll zoom'
+            )
+          );
+          return;
+        }
+
+        const curCol = selItem?.color || state.currentColor || '#00e676';
+        const colorBtn = makeElement('button', {
           className: 'qcs-btn',
-          onclick: () => {
-            const isTail = selItem.textEnd !== 'tip';
-            const seg = isTail ? selItem.beziers[selItem.beziers.length - 1] : selItem.beziers[0];
-            this._openInlineText(selItem, isTail ? seg[3] : seg[0], null);
+          title: 'Open Color Picker',
+          onclick: (e) => this._openColorWheel(e.currentTarget)
+        }, [
+          makeElement('span', {
+            style: {
+              width: '13px', height: '13px', borderRadius: '3px',
+              background: curCol, border: '1.5px solid rgba(255,255,255,0.85)', display: 'inline-block'
+            }
+          }),
+          makeElement('span', {}, 'Color')
+        ]);
+        this.inspectorBar.appendChild(colorBtn);
+
+        const isTextOnly = (selItem?.type === 'text_badge') || (!selItem && activeTool === 'text');
+        this.inspectorBar.appendChild(addSeg(
+          [{ id: 'classic', label: 'Ink' }, { id: 'neon', label: 'Neon' }],
+          selItem?.lineStyle || state.lineStyle,
+          (v) => this.engine.runCommand('style.setLineStyle', v)
+        ));
+
+        if (!isTextOnly) {
+          if (selItem?.type === 'curve' || (!selItem && (activeTool === 'curve' || activeTool === 'arrow'))) {
+            this.inspectorBar.appendChild(addSeg(
+              [{ id: 'none', label: 'Off' }, { id: 'tip', label: '➔ Tip' }, { id: 'tail', label: '⬅ Tail' }, { id: 'both', label: '↔' }],
+              selItem?.arrowEnd || state.arrowMode,
+              (v) => this.engine.runCommand('style.setArrowMode', v)
+            ));
+            this.inspectorBar.appendChild(addSeg(
+              [{ id: 'concave', label: 'Swept' }, { id: 'architectural', label: 'Arch' }, { id: 'dot', label: '● Dot' }],
+              selItem?.arrowStyle || state.arrowStyle || 'concave',
+              (v) => this.engine.runCommand('style.setArrowStyle', v)
+            ));
           }
-        }, '💬 Note'));
-      }
 
-      if (selItem) {
-        this.inspectorBar.appendChild(makeElement('button', {
-          className: 'qcs-btn', style: { color: '#ff7b72' },
-          onclick: () => this.engine.runCommand('selection.delete')
-        }, '🗑️'));
-      }
-
-      this.engine.getInspectorSections().forEach(sec => {
-        if (!sec.match || sec.match(this.engine)) {
-          const node = sec.render(this.engine);
-          if (node) this.inspectorBar.appendChild(node);
+          this.inspectorBar.appendChild(makeElement('div', { className: 'qcs-seg' }, [
+            makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepWidth', -0.5) }, '−'),
+            makeElement('span', { style: { fontSize: '10.5px', color: '#00f2fe', padding: '0 4px', fontWeight: 'bold' } }, `${selItem?.strokeWidth || state.strokeWidth}px`),
+            makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepWidth', 0.5) }, '+')
+          ]));
         }
-      });
-    }
+
+        if (selItem?.type === 'curve' || selItem?.type === 'text_badge' || activeTool === 'text') {
+          this.inspectorBar.appendChild(makeElement('div', { className: 'qcs-seg' }, [
+            makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepFontSize', -2) }, 'A-'),
+            makeElement('span', { style: { fontSize: '10.5px', color: '#ffd700', padding: '0 4px', fontWeight: 'bold' } }, `${selItem?.fontSize || state.fontSize}px`),
+            makeElement('button', { className: 'qcs-seg-btn', onclick: () => this.engine.runCommand('style.stepFontSize', 2) }, 'A+')
+          ]));
+        }
+
+        if (selItem?.type === 'curve') {
+          const activeK = selItem.vertices?.[state.activeKnotIdx];
+          const hasInterior = selItem.vertices && selItem.vertices.length >= 3;
+          this.inspectorBar.append(
+            makeElement('button', { className: `qcs-btn ${selItem.isClosed ? 'active' : ''}`, onclick: () => this.engine.runCommand('curve.toggleLoop') }, '○ Loop'),
+            makeElement('button', { className: 'qcs-btn', onclick: () => this.engine.runCommand('curve.flipTerminals') }, '⇄ Flip')
+          );
+          if (hasInterior) {
+            this.inspectorBar.appendChild(makeElement('button', {
+              className: `qcs-btn ${activeK?.isCusp ? 'active' : ''}`,
+              style: activeK?.isCusp ? { color: '#f59e0b', borderColor: '#f59e0b' } : {},
+              title: 'Toggle sharp cusp / smooth point on active interior knot [C] (or Alt+Drag handle)',
+              onclick: () => this.engine.runCommand('curve.toggleCusp')
+            }, activeK?.isCusp ? '◆ Cusp' : '● Smooth'));
+          }
+          this.inspectorBar.appendChild(makeElement('button', {
+            className: 'qcs-btn',
+            onclick: () => {
+              const isTail = selItem.textEnd !== 'tip';
+              const seg = isTail ? selItem.beziers[selItem.beziers.length - 1] : selItem.beziers[0];
+              this._openInlineText(selItem, isTail ? seg[3] : seg[0], null);
+            }
+          }, '💬 Note'));
+        }
+
+        if (selItem) {
+          this.inspectorBar.appendChild(makeElement('button', {
+            className: 'qcs-btn', style: { color: '#ff7b72' },
+            onclick: () => this.engine.runCommand('selection.delete')
+          }, '🗑️'));
+        }
+
+        this.engine.getInspectorSections().forEach(sec => {
+          if (!sec.match || sec.match(this.engine)) {
+            const node = sec.render(this.engine);
+            if (node) this.inspectorBar.appendChild(node);
+          }
+        });
+      }
   _openColorWheel(anchorBtn) {
     if (typeof ColorPicker === 'undefined') return;
     if (!this._colorPicker) this._colorPicker = new ColorPicker();

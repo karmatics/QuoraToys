@@ -1192,22 +1192,38 @@ class QuoraToys {
         };
       }
 
+      const payload = {
+        sourceImage: this.sourceImage,
+        activeCrop: this.activeCrop,
+        baseOrigin,
+        diffCircles: this.diffCircles
+      };
+
+      if (typeof this.env?.onSendToStudio === 'function') {
+        if (this.overlayDialog) this.overlayDialog.close();
+        if (this.mainDialog) this.mainDialog.close();
+        if (this.solutionDialog) this.solutionDialog.close();
+        this.env.onSendToStudio(payload);
+        return;
+      }
+
+      if (typeof QuoraMinimalStudio !== 'undefined' && QuoraMinimalStudio.activeInstance?.rootEl?.isConnected) {
+        document.getElementById('qms-spotdiff-modal')?.remove();
+        document.getElementById('qms-spotdiff-close-btn')?.remove();
+        QuoraMinimalStudio.activeInstance.importSpotDiffDataset(payload);
+        return;
+      }
+
       if (globalThis._quoraToysAppInstance) {
         globalThis._quoraToysAppInstance.selectChapter('annotation');
       }
 
       setTimeout(() => {
         if (typeof QuoraAnnotationComponent !== 'undefined' && QuoraAnnotationComponent.loadExternalDataset) {
-          QuoraAnnotationComponent.loadExternalDataset({
-            sourceImage: this.sourceImage,
-            activeCrop: this.activeCrop,
-            baseOrigin: baseOrigin,
-            diffCircles: this.diffCircles
-          });
+          QuoraAnnotationComponent.loadExternalDataset(payload);
         }
       }, 180);
     }
-
   _drawClippedCircle(ctx, img, cx, cy, r, drawX, drawY, alpha = 1.0) {
     ctx.save();
     ctx.beginPath();

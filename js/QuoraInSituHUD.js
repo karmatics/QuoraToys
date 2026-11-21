@@ -314,87 +314,59 @@ class QuoraInSituHUD {
     }
 
   renderTransientCursorDial(controlsLayer, centerPt, curveRecord, callbacks = {}) {
-    const comp = this.component;
-    const st = comp.stageState;
-    const targetLayer = comp.hudDialLayer || controlsLayer;
+      const comp = this.component;
+      const st = comp.stageState;
+      const targetLayer = comp.hudDialLayer || controlsLayer;
 
-    let dial = document.getElementById('qa-transient-cursor-dial');
-    if (!dial) {
-      dial = makeElement('svg:g', {
-        id: 'qa-transient-cursor-dial', className: 'qa-radial-dial-node',
-        style: { transition: 'opacity 0.2s ease', pointerEvents: 'auto' }
-      });
-      targetLayer.appendChild(dial);
+      let dial = document.getElementById('qa-transient-cursor-dial');
+      if (!dial) {
+        dial = makeElement('svg:g', {
+          id: 'qa-transient-cursor-dial', className: 'qa-radial-dial-node',
+          style: { transition: 'opacity 0.2s ease', pointerEvents: 'auto' }
+        });
+        targetLayer.appendChild(dial);
+      }
+
+      const inv = 1 / (st.zoom || 1.0);
+      const r = 56 * inv;
+      const curColor = curveRecord?.color || st.currentColor || '#00e676';
+      const [cx, cy] = centerPt;
+
+      const actions = [
+        ['🏹', 'Cycle Arrowhead [A]', -Math.PI / 2, callbacks.onToggleArrow],
+        ['💬', 'Attach Text Callout [T]', 0, callbacks.onAttachText],
+        ['⇄', 'Swap Terminals [X]', Math.PI / 2, callbacks.onSwapEnds],
+        ['🔄', 'Toggle Loop Ring [L]', Math.PI, () => comp.toggleLoopMode()],
+        ['🎨', 'Open Color Picker', -Math.PI / 4, (e) => comp.launchColorPicker('curve', e.currentTarget)]
+      ];
+
+      dial.innerHTML = '';
+      dial.append(
+        makeElement('svg:circle', {
+          cx, cy, r: String(r), fill: 'rgba(9, 13, 22, 0.96)', stroke: '#00f2fe', 'stroke-width': String(1.5 * inv),
+          style: { filter: 'drop-shadow(0 8px 28px rgba(0,0,0,0.9))' }
+        }),
+        makeElement('svg:circle', {
+          cx, cy, r: String(7.0 * inv), fill: curColor, stroke: '#ffffff', 'stroke-width': String(1.5 * inv),
+          style: { cursor: 'pointer' }, title: 'Click or press Esc to close dial',
+          onclick: (e) => { e.stopPropagation(); this.hideTransientCursorDial(); }
+        }),
+        ...actions.map(([label, title, angle, fn]) => {
+          const bX = cx + Math.cos(angle) * (r - 16 * inv);
+          const bY = cy + Math.sin(angle) * (r - 16 * inv);
+          return makeElement('svg:g', {
+            className: 'qa-radial-dial-node', style: { cursor: 'pointer' }, title,
+            onmousedown: (e) => { e.stopPropagation(); if (fn) fn(e); }
+          }, [
+            makeElement('svg:circle', { cx: bX, cy: bY, r: String(11 * inv), fill: 'rgba(15, 23, 42, 0.95)', stroke: '#00f2fe', 'stroke-width': String(1.2 * inv) }),
+            makeElement('svg:text', { x: bX, y: bY + 3.5 * inv, fill: '#ffffff', 'font-size': `${10.5 * inv}px`, 'text-anchor': 'middle', style: { pointerEvents: 'none' } }, label)
+          ]);
+        })
+      );
+
+      dial.style.display = 'block';
+      dial.style.opacity = '1';
     }
-
-    const inv = 1 / (st.zoom || 1.0);
-    const r = 56 * inv;
-    const curColor = (curveRecord?.color || st.currentColor || '#00e676').toLowerCase();
-    const [cx, cy] = centerPt;
-
-    const actions = [
-      ['🏹', 'Cycle Arrowhead [A]', -Math.PI / 2, callbacks.onToggleArrow],
-      ['💬', 'Attach Text Callout [T]', 0, callbacks.onAttachText],
-      ['⇄', 'Swap Terminals [X]', Math.PI / 2, callbacks.onSwapEnds],
-      ['🔄', 'Toggle Loop Ring [L]', Math.PI, () => comp.toggleLoopMode()]
-    ];
-
-    const palette = [
-      ['#00f2fe', 'Cyan (1)'], ['#00e676', 'Green (2)'], ['#ffd700', 'Gold (3)'],
-      ['#ff2d55', 'Coral (4)'], ['#c084fc', 'Purple (5)'], ['#ffffff', 'White (6)']
-    ];
-
-    dial.innerHTML = '';
-    dial.append(
-      makeElement('svg:circle', {
-        cx, cy, r: String(r), fill: 'rgba(9, 13, 22, 0.96)', stroke: '#00f2fe', 'stroke-width': String(1.5 * inv),
-        style: { filter: 'drop-shadow(0 8px 28px rgba(0,0,0,0.9))' }
-      }),
-      makeElement('svg:circle', {
-        cx, cy, r: String(7.0 * inv), fill: '#ffd700', stroke: '#ffffff', 'stroke-width': String(1.5 * inv),
-        style: { cursor: 'pointer' }, title: 'Click or press Esc to close dial',
-        onclick: (e) => { e.stopPropagation(); this.hideTransientCursorDial(); }
-      }),
-      ...actions.map(([label, title, angle, fn]) => {
-        const bX = cx + Math.cos(angle) * (r - 16 * inv);
-        const bY = cy + Math.sin(angle) * (r - 16 * inv);
-        return makeElement('svg:g', {
-          className: 'qa-radial-dial-node', style: { cursor: 'pointer' }, title,
-          onmousedown: (e) => { e.stopPropagation(); if (fn) fn(); }
-        }, [
-          makeElement('svg:circle', { cx: bX, cy: bY, r: String(11 * inv), fill: 'rgba(15, 23, 42, 0.95)', stroke: '#00f2fe', 'stroke-width': String(1.2 * inv) }),
-          makeElement('svg:text', { x: bX, y: bY + 3.5 * inv, fill: '#ffffff', 'font-size': `${10.5 * inv}px`, 'text-anchor': 'middle', style: { pointerEvents: 'none' } }, label)
-        ]);
-      }),
-      ...palette.map(([hex, title], i) => {
-        const angle = (i * (Math.PI / 3)) - (Math.PI / 2);
-        const pX = cx + Math.cos(angle) * (r + 16 * inv);
-        const pY = cy + Math.sin(angle) * (r + 16 * inv);
-        const isSelected = hex.toLowerCase() === curColor;
-        return makeElement('svg:g', {
-          className: 'qa-radial-dial-node', style: { cursor: 'pointer' }, title: `Set Color: ${title}`,
-          onmousedown: (e) => {
-            e.stopPropagation();
-            st.currentColor = hex;
-            comp.updatePaletteHighlight();
-            if (curveRecord) { curveRecord.color = hex; comp.commitCurveGeometryUpdate(); }
-            comp.renderStage();
-            this.renderTransientCursorDial(controlsLayer, centerPt, curveRecord, callbacks);
-            comp.showKnotToast(`Color: ${hex}`);
-          }
-        }, [
-          makeElement('svg:circle', {
-            cx: pX, cy: pY, r: String((isSelected ? 7.5 : 6.0) * inv),
-            fill: hex, stroke: isSelected ? '#ffffff' : '#090d16', 'stroke-width': String((isSelected ? 2.2 : 1.5) * inv),
-            style: { filter: isSelected ? `drop-shadow(0 0 8px ${hex})` : 'drop-shadow(0 2px 4px rgba(0,0,0,0.8))' }
-          })
-        ]);
-      })
-    );
-
-    dial.style.display = 'block';
-    dial.style.opacity = '1';
-  }
   hideTransientCursorDial() {
       const dial = document.getElementById('qa-transient-cursor-dial');
       if (dial) dial.remove();

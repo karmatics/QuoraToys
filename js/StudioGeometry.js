@@ -545,155 +545,154 @@ class StudioGeometry {
   }
 
   static computeStageBounds(stageState, minW = 1100, minH = 640) {
-    const pad = stageState.padding || 45;
-    let minX = 0, minY = 0, maxX = 720, maxY = 420;
+      const pad = stageState.padding || 45;
+      let minX = 0, minY = 0, maxX = 720, maxY = 420;
 
-    (stageState.placedImages || []).forEach(plate => {
-      minX = Math.min(minX, plate.x);
-      minY = Math.min(minY, plate.y);
-      maxX = Math.max(maxX, plate.x + plate.width);
-      maxY = Math.max(maxY, plate.y + plate.height);
-    });
+      (stageState.placedImages || []).forEach(plate => {
+        minX = Math.min(minX, plate.x);
+        minY = Math.min(minY, plate.y);
+        maxX = Math.max(maxX, plate.x + plate.width);
+        maxY = Math.max(maxY, plate.y + plate.height);
+      });
 
-    (stageState.diffCallouts || []).forEach(diff => {
-      const r = diff.radius || 16;
-      minX = Math.min(minX, diff.cropX - r - 20);
-      maxX = Math.max(maxX, diff.cropX + r + 20);
-      minY = Math.min(minY, diff.cropY - r - 20);
-      maxY = Math.max(maxY, diff.cropY + r + 20);
-    });
+      (stageState.diffCallouts || []).forEach(diff => {
+        const r = diff.radius || 16;
+        minX = Math.min(minX, diff.cropX - r - 20);
+        maxX = Math.max(maxX, diff.cropX + r + 20);
+        minY = Math.min(minY, diff.cropY - r - 20);
+        maxY = Math.max(maxY, diff.cropY + r + 20);
+      });
 
-    (stageState.annotations || []).forEach(ann => {
-      if (ann.type === 'curve' && ann.vertices) {
-        ann.vertices.forEach(v => {
-          minX = Math.min(minX, v.point[0] - 20);
-          maxX = Math.max(maxX, v.point[0] + 20);
-          minY = Math.min(minY, v.point[1] - 20);
-          maxY = Math.max(maxY, v.point[1] + 20);
-        });
-        if (ann.text && ann.beziers?.length > 0) {
-          const isAtTail = (ann.textEnd !== 'tip');
-          const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
-          const anchor = isAtTail ? termSeg[3] : termSeg[0];
-          minX = Math.min(minX, anchor[0] - (ann.boxWidth || 280) - 30);
-          maxX = Math.max(maxX, anchor[0] + (ann.boxWidth || 280) + 30);
-          minY = Math.min(minY, anchor[1] - 110);
-          maxY = Math.max(maxY, anchor[1] + 110);
+      (stageState.annotations || []).forEach(ann => {
+        if (ann.type === 'curve' && ann.vertices) {
+          ann.vertices.forEach(v => {
+            minX = Math.min(minX, v.point[0] - 20);
+            maxX = Math.max(maxX, v.point[0] + 20);
+            minY = Math.min(minY, v.point[1] - 20);
+            maxY = Math.max(maxY, v.point[1] + 20);
+          });
+          if (ann.text && ann.beziers?.length > 0) {
+            const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
+            const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
+            const anchor = isAtTail ? termSeg[3] : termSeg[0];
+            minX = Math.min(minX, anchor[0] - (ann.boxWidth || 280) - 30);
+            maxX = Math.max(maxX, anchor[0] + (ann.boxWidth || 280) + 30);
+            minY = Math.min(minY, anchor[1] - 110);
+            maxY = Math.max(maxY, anchor[1] + 110);
+          }
+        } else if (ann.type === 'text_badge') {
+          minX = Math.min(minX, ann.x - 20);
+          maxX = Math.max(maxX, ann.x + (ann.boxWidth || 260) + 20);
+          minY = Math.min(minY, ann.y - 20);
+          maxY = Math.max(maxY, ann.y + 80);
+        } else if (ann.type === 'circle_callout') {
+          minX = Math.min(minX, ann.cx - ann.rx - 20);
+          maxX = Math.max(maxX, ann.cx + ann.rx + 20);
+          minY = Math.min(minY, ann.cy - ann.ry - 20);
+          maxY = Math.max(maxY, ann.cy + ann.ry + 20);
+        } else if (ann.type === 'box_callout') {
+          minX = Math.min(minX, ann.x - 20);
+          maxX = Math.max(maxX, ann.x + ann.w + 20);
+          minY = Math.min(minY, ann.y - 20);
+          maxY = Math.max(maxY, ann.y + ann.h + 20);
         }
-      } else if (ann.type === 'text_badge') {
-        minX = Math.min(minX, ann.x - 20);
-        maxX = Math.max(maxX, ann.x + (ann.boxWidth || 260) + 20);
-        minY = Math.min(minY, ann.y - 20);
-        maxY = Math.max(maxY, ann.y + 80);
-      } else if (ann.type === 'circle_callout') {
-        minX = Math.min(minX, ann.cx - ann.rx - 20);
-        maxX = Math.max(maxX, ann.cx + ann.rx + 20);
-        minY = Math.min(minY, ann.cy - ann.ry - 20);
-        maxY = Math.max(maxY, ann.cy + ann.ry + 20);
-      } else if (ann.type === 'box_callout') {
-        minX = Math.min(minX, ann.x - 20);
-        maxX = Math.max(maxX, ann.x + ann.w + 20);
-        minY = Math.min(minY, ann.y - 20);
-        maxY = Math.max(maxY, ann.y + ann.h + 20);
-      }
-    });
+      });
 
-    const totalW = Math.max(minW, Math.round((maxX - minX) + pad * 2));
-    const totalH = Math.max(minH, Math.round((maxY - minY) + pad * 2));
-    return {
-      totalW,
-      totalH,
-      offsetX: Math.round(-minX + pad),
-      offsetY: Math.round(-minY + pad)
-    };
-  }
-
-  static computeExportBounds(stageState, measureTextFn = null) {
-    if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
+      const totalW = Math.max(minW, Math.round((maxX - minX) + pad * 2));
+      const totalH = Math.max(minH, Math.round((maxY - minY) + pad * 2));
       return {
-        x: Math.round(stageState.exportRect.x),
-        y: Math.round(stageState.exportRect.y),
-        width: Math.round(stageState.exportRect.width),
-        height: Math.round(stageState.exportRect.height),
-        isCustom: true
+        totalW,
+        totalH,
+        offsetX: Math.round(-minX + pad),
+        offsetY: Math.round(-minY + pad)
       };
     }
 
-    let hasContent = false;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const expand = (x1, y1, x2, y2) => {
-      hasContent = true;
-      minX = Math.min(minX, x1, x2);
-      minY = Math.min(minY, y1, y2);
-      maxX = Math.max(maxX, x1, x2);
-      maxY = Math.max(maxY, y1, y2);
-    };
+  static computeExportBounds(stageState, measureTextFn = null) {
+      if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
+        return {
+          x: Math.round(stageState.exportRect.x),
+          y: Math.round(stageState.exportRect.y),
+          width: Math.round(stageState.exportRect.width),
+          height: Math.round(stageState.exportRect.height),
+          isCustom: true
+        };
+      }
 
-    (stageState.placedImages || []).forEach(plate => {
-      expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
-    });
+      let hasContent = false;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const expand = (x1, y1, x2, y2) => {
+        hasContent = true;
+        minX = Math.min(minX, x1, x2);
+        minY = Math.min(minY, y1, y2);
+        maxX = Math.max(maxX, x1, x2);
+        maxY = Math.max(maxY, y1, y2);
+      };
 
-    (stageState.diffCallouts || []).forEach(diff => {
-      const r = (diff.radius || 16) + 16;
-      expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
-    });
+      (stageState.placedImages || []).forEach(plate => {
+        expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
+      });
 
-    (stageState.annotations || []).forEach(ann => {
-      if (ann.type === 'curve' && ann.beziers) {
-        const pad = (ann.strokeWidth || 4) + 18;
-        ann.beziers.forEach(seg => {
-          for (let t = 0; t <= 1.0001; t += 0.1) {
-            const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
-            expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+      (stageState.diffCallouts || []).forEach(diff => {
+        const r = (diff.radius || 16) + 16;
+        expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
+      });
+
+      (stageState.annotations || []).forEach(ann => {
+        if (ann.type === 'curve' && ann.beziers) {
+          const pad = (ann.strokeWidth || 4) + 18;
+          ann.beziers.forEach(seg => {
+            for (let t = 0; t <= 1.0001; t += 0.1) {
+              const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
+              expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+            }
+          });
+          if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
+            const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
+            const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
+            const anchor = isAtTail ? termSeg[3] : termSeg[0];
+            const exitVec = isAtTail
+              ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
+              : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+            const fontS = ann.fontSize || stageState.fontSize || 20;
+            const fontF = ann.fontFamily || stageState.fontFamily;
+            const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
+            const placement = StudioGeometry.computeTextBoxPlacement(
+              anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
+              ann.manualEdge ? ann.connectEdge : null
+            );
+            expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
           }
-        });
-        if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
-          const isAtTail = (ann.textEnd !== 'tip');
-          const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
-          const anchor = isAtTail ? termSeg[3] : termSeg[0];
-          const exitVec = isAtTail
-            ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
-            : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+        } else if (ann.type === 'text_badge') {
           const fontS = ann.fontSize || stageState.fontSize || 20;
           const fontF = ann.fontFamily || stageState.fontFamily;
-          const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
-          const placement = StudioGeometry.computeTextBoxPlacement(
-            anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
-            ann.manualEdge ? ann.connectEdge : null
-          );
-          expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
+          const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
+          expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
+        } else if (ann.type === 'circle_callout') {
+          expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
+        } else if (ann.type === 'box_callout') {
+          expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
+        } else if (ann.type === 'paint') {
+          if (ann.points) {
+            const r = (ann.width || 32) / 2 + 6;
+            ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
+          } else if (ann.bounds) {
+            const b = ann.bounds;
+            if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
+            else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
+          }
         }
-      } else if (ann.type === 'text_badge') {
-        const fontS = ann.fontSize || stageState.fontSize || 20;
-        const fontF = ann.fontFamily || stageState.fontFamily;
-        const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
-        expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
-      } else if (ann.type === 'circle_callout') {
-        expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
-      } else if (ann.type === 'box_callout') {
-        expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
-      } else if (ann.type === 'paint') {
-        if (ann.points) {
-          const r = (ann.width || 32) / 2 + 6;
-          ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
-        } else if (ann.bounds) {
-          const b = ann.bounds;
-          if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
-          else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
-        }
-      }
-    });
+      });
 
-    if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
+      if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
 
-    const margin = 16;
-    const x = Math.max(0, Math.floor(minX - margin));
-    const y = Math.max(0, Math.floor(minY - margin));
-    const width = Math.max(120, Math.ceil(maxX + margin) - x);
-    const height = Math.max(80, Math.ceil(maxY + margin) - y);
-    return { x, y, width, height, isCustom: false };
-  }
-
+      const margin = 16;
+      const x = Math.max(0, Math.floor(minX - margin));
+      const y = Math.max(0, Math.floor(minY - margin));
+      const width = Math.max(120, Math.ceil(maxX + margin) - x);
+      const height = Math.max(80, Math.ceil(maxY + margin) - y);
+      return { x, y, width, height, isCustom: false };
+    }
   static computeIncomingDir(points, tipIdx, lookbackPx = 18) {
       if (!points || tipIdx <= 0) return null;
       const tip = points[tipIdx];

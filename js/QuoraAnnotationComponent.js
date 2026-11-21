@@ -572,58 +572,77 @@ class QuoraAnnotationComponent {
     }
 
   launchColorPicker(targetMode = 'curve', triggerBtn = null) {
-      const rawColor = this.stageState.currentColor || '#00e676';
-      const rgbArr = (typeof AppColorUtils !== 'undefined' && AppColorUtils.rgbStringToRgbArray)
-        ? AppColorUtils.rgbStringToRgbArray(rawColor)
-        : null;
-      const curColorRgb = rgbArr ? `rgb(${rgbArr[0]}, ${rgbArr[1]}, ${rgbArr[2]})` : rawColor;
+        const p = this.stageState.prefs || {};
+        const rawColor = targetMode === 'brush'
+          ? (this.stageState.brushColor || '#000000')
+          : (targetMode === 'textBg' ? (p.textBoxBgColor || '#090d16') : (this.stageState.currentColor || '#00e676'));
+        const rgbArr = (typeof AppColorUtils !== 'undefined' && AppColorUtils.rgbStringToRgbArray)
+          ? AppColorUtils.rgbStringToRgbArray(rawColor)
+          : null;
+        const curColorRgb = rgbArr ? `rgb(${rgbArr[0]}, ${rgbArr[1]}, ${rgbArr[2]})` : rawColor;
 
-      if (typeof ColorPicker === 'undefined') return;
-      if (!this._colorPickerInstance) {
-        this._colorPickerInstance = new ColorPicker();
-      }
-
-      const onColorChosen = (newCol) => {
-        this.stageState.currentColor = newCol;
-        if (this.stageState.prefs) {
-          this.stageState.prefs.currentColor = newCol;
-          this.savePreferences();
-        }
-        if (this.colorIndicatorDot) {
-          this.colorIndicatorDot.style.background = newCol;
-          this.colorIndicatorDot.style.boxShadow = `0 0 8px ${newCol}`;
+        if (typeof ColorPicker === 'undefined') return;
+        if (!this._colorPickerInstance) {
+          this._colorPickerInstance = new ColorPicker();
         }
 
-        const sel = this.stageState.selectedItem;
-        if (sel) {
-          sel.color = newCol;
-          if (sel.type === 'curve') {
-            this.commitCurveGeometryUpdate();
-          } else if (sel.type === 'circle_callout' || sel.type === 'box_callout') {
-            if (sel.elements?.[1]) sel.elements[1].setAttribute('stroke', newCol);
-            if (sel.elements?.[2]) {
-              sel.elements[2].setAttribute('stroke', newCol);
-              sel.elements[2].style.filter = `drop-shadow(0 0 8px ${newCol})`;
+        const onColorChosen = (newCol) => {
+          if (targetMode === 'brush') {
+            this.stageState.brushColor = newCol;
+            if (triggerBtn?.firstElementChild) triggerBtn.firstElementChild.style.background = newCol;
+            return;
+          }
+          if (targetMode === 'textBg') {
+            if (this.stageState.prefs) {
+              this.stageState.prefs.textBoxBgColor = newCol;
+              this.stageState.prefs.textBoxBgEnabled = true;
+              this.savePreferences();
             }
+            if (triggerBtn?.firstElementChild) triggerBtn.firstElementChild.style.background = newCol;
             this.renderStage();
+            return;
+          }
+
+          this.stageState.currentColor = newCol;
+          if (this.stageState.prefs) {
+            this.stageState.prefs.currentColor = newCol;
+            this.savePreferences();
+          }
+          if (this.colorIndicatorDot) {
+            this.colorIndicatorDot.style.background = newCol;
+            this.colorIndicatorDot.style.boxShadow = `0 0 8px ${newCol}`;
+          }
+
+          const sel = this.stageState.selectedItem;
+          if (sel) {
+            sel.color = newCol;
+            if (sel.type === 'curve') {
+              this.commitCurveGeometryUpdate();
+            } else if (sel.type === 'circle_callout' || sel.type === 'box_callout') {
+              if (sel.elements?.[1]) sel.elements[1].setAttribute('stroke', newCol);
+              if (sel.elements?.[2]) {
+                sel.elements[2].setAttribute('stroke', newCol);
+                sel.elements[2].style.filter = `drop-shadow(0 0 8px ${newCol})`;
+              }
+              this.renderStage();
+            } else {
+              this.renderStage();
+            }
           } else {
             this.renderStage();
           }
-        } else {
-          this.renderStage();
-        }
 
-        const liveCe = document.querySelector('#qa-inline-tail-editor .qa-inline-ce');
-        if (liveCe) {
-          const isNeon = (sel?.lineStyle === 'neon' || (!sel && this.stageState.lineStyle === 'neon'));
-          liveCe.style.color = isNeon ? this.strokeManager.getLuminousCoreColor(newCol) : newCol;
-          if (isNeon) liveCe.style.textShadow = `0 0 6px ${newCol}, 0 1px 2px rgba(7, 10, 19, 0.95)`;
-        }
-      };
+          const liveCe = document.querySelector('#qa-inline-tail-editor .qa-inline-ce');
+          if (liveCe) {
+            const isNeon = (sel?.lineStyle === 'neon' || (!sel && this.stageState.lineStyle === 'neon'));
+            liveCe.style.color = isNeon ? this.strokeManager.getLuminousCoreColor(newCol) : newCol;
+            if (isNeon) liveCe.style.textShadow = `0 0 6px ${newCol}, 0 1px 2px rgba(7, 10, 19, 0.95)`;
+          }
+        };
 
-      const targetEl = triggerBtn || this.colorPickerBtn;
-      this._colorPickerInstance.openSmartPicker(targetEl, curColorRgb, onColorChosen);
-    }
+        const targetEl = triggerBtn || this.colorPickerBtn;
+        this._colorPickerInstance.openSmartPicker(targetEl, curColorRgb, onColorChosen);
+      }
   async pasteFromClipboardAction() {
     try {
       const items = await navigator.clipboard.read();
@@ -809,141 +828,134 @@ class QuoraAnnotationComponent {
   }
 
   setupInteractions() {
-    this.curveAnalyzer = new QuoraCurveAnalyzer(this);
-    const st = this.stageState;
+      this.curveAnalyzer = new QuoraCurveAnalyzer(this);
+      const st = this.stageState;
 
-    if (typeof ResizeObserver !== 'undefined' && this.viewport && !this._vpResizeObserver) {
-      this._vpResizeObserver = new ResizeObserver(() => {
-        if (this.viewport.clientWidth > 0 && this.viewport.clientHeight > 0) this.renderStage();
-      });
-      this._vpResizeObserver.observe(this.viewport);
-    }
-
-    if (!this.exportAreaBtn && this.viewport?.parentElement) {
-      const copyBtn = Array.from(this.viewport.parentElement.querySelectorAll('button')).find(b => b.textContent.includes('Copy PNG'));
-      if (copyBtn?.parentElement) {
-        this.exportAreaBtn = makeElement('button', {
-          className: 'dr-nav-btn',
-          style: { padding: '3px 9px', fontSize: '10.5px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' },
-          title: 'Drag a custom export crop rectangle on canvas',
-          onclick: () => this.toggleExportAreaMode()
-        }, '📐 Export Area');
-        copyBtn.parentElement.insertBefore(this.exportAreaBtn, copyBtn);
+      if (typeof ResizeObserver !== 'undefined' && this.viewport && !this._vpResizeObserver) {
+        this._vpResizeObserver = new ResizeObserver(() => {
+          if (this.viewport.clientWidth > 0 && this.viewport.clientHeight > 0) this.renderStage();
+        });
+        this._vpResizeObserver.observe(this.viewport);
       }
-    }
 
-    if (this.brushControlsRibbon && !this.brushControlsRibbon.dataset.enhanced) {
-      this.brushControlsRibbon.dataset.enhanced = 'true';
-      const paintTetherVal = st.paintTetherLength ?? 12;
-      const tetherLbl = makeElement('span', { style: { color: '#00e676' } }, `Tether: ${paintTetherVal}px`);
-      this.brushControlsRibbon.append(
-        makeElement('span', { style: { color: '#94a3b8', marginLeft: '6px' } }, 'Color:'),
-        makeElement('input', {
-          type: 'color', value: st.brushColor || '#000000', title: 'Paint mask color',
-          style: { width: '24px', height: '18px', padding: '0', border: '1px solid #475569', borderRadius: '4px', background: 'none', cursor: 'pointer' },
-          oninput: (e) => { st.brushColor = e.target.value; }
-        }),
-        makeElement('input', {
-          type: 'range', min: '0', max: '36', step: '2', value: String(paintTetherVal),
-          style: { width: '72px', accentColor: '#00e676', cursor: 'pointer' },
-          oninput: (e) => {
-            const val = parseInt(e.target.value, 10);
-            st.paintTetherLength = val;
-            if (st.prefs) { st.prefs.paintTetherLength = val; this.savePreferences(); }
-            tetherLbl.textContent = `Tether: ${val}px`;
-          }
-        }),
-        tetherLbl,
-        makeElement('span', { style: { color: '#94a3b8', fontSize: '10px', marginLeft: 'auto' } }, '💡 Erase Image Alpha cuts transparent holes into dropped/pasted images')
-      );
-    }
-
-    if (!this._hasBoundGlobalKeys) {
-      this._hasBoundGlobalKeys = true;
-      const paletteMap = { '1': '#00f2fe', '2': '#00e676', '3': '#ffd700', '4': '#ff2d55', '5': '#c084fc', '6': '#ffffff' };
-
-      window.addEventListener('keydown', (e) => {
-        if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-        const mod = e.ctrlKey || e.metaKey;
-        const k = e.key.toLowerCase();
-
-        if (mod && k === 'c') { e.preventDefault(); return this.copyCompositeToClipboard(null, 'native', false); }
-        if ((e.key === 'Enter' || k === 't') && this.getActiveCurve()) { e.preventDefault(); return this.triggerTextOnActiveOrCanvas(); }
-        if (paletteMap[e.key] && !mod && !e.altKey) {
-          e.preventDefault();
-          const col = paletteMap[e.key];
-          st.currentColor = col;
-          if (st.prefs) { st.prefs.currentColor = col; this.savePreferences(); }
-          if (this.colorIndicatorDot) this.colorIndicatorDot.style.background = col;
-          if (st.selectedItem?.type === 'curve') { st.selectedItem.color = col; this.commitCurveGeometryUpdate(); }
-          else if (st.selectedItem?.type === 'text_badge') st.selectedItem.color = col;
-          this.renderStage();
-          return this.showKnotToast(`Color: ${col} (Key ${e.key})`);
+      if (!this.exportAreaBtn && this.viewport?.parentElement) {
+        const copyBtn = Array.from(this.viewport.parentElement.querySelectorAll('button')).find(b => b.textContent.includes('Copy PNG'));
+        if (copyBtn?.parentElement) {
+          this.exportAreaBtn = makeElement('button', {
+            className: 'dr-nav-btn',
+            style: { padding: '3px 9px', fontSize: '10.5px', color: '#ffd700', borderColor: 'rgba(255, 215, 0, 0.45)' },
+            title: 'Drag a custom export crop rectangle on canvas',
+            onclick: () => this.toggleExportAreaMode()
+          }, '📐 Export Area');
+          copyBtn.parentElement.insertBefore(this.exportAreaBtn, copyBtn);
         }
+      }
 
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-          if (e.altKey) {
+      if (this.brushControlsRibbon && !this.brushControlsRibbon.dataset.enhanced) {
+        this.brushControlsRibbon.dataset.enhanced = 'true';
+        const paintTetherVal = st.paintTetherLength ?? 12;
+        const tetherLbl = makeElement('span', { style: { color: '#00e676' } }, `Tether: ${paintTetherVal}px`);
+        const brushSwatch = makeElement('span', {
+          style: { width: '12px', height: '12px', borderRadius: '3px', background: st.brushColor || '#000000', border: '1px solid #fff', display: 'inline-block' }
+        });
+        const brushColorBtn = makeElement('button', {
+          className: 'dr-nav-btn',
+          style: { padding: '2px 8px', fontSize: '10.5px' },
+          title: 'Choose paint mask color (Color Picker)',
+          onclick: (e) => this.launchColorPicker('brush', e.currentTarget)
+        }, [brushSwatch, makeElement('span', {}, 'Color')]);
+
+        this.brushControlsRibbon.append(
+          brushColorBtn,
+          makeElement('input', {
+            type: 'range', min: '0', max: '36', step: '2', value: String(paintTetherVal),
+            style: { width: '72px', accentColor: '#00e676', cursor: 'pointer' },
+            oninput: (e) => {
+              const val = parseInt(e.target.value, 10);
+              st.paintTetherLength = val;
+              if (st.prefs) { st.prefs.paintTetherLength = val; this.savePreferences(); }
+              tetherLbl.textContent = `Tether: ${val}px`;
+            }
+          }),
+          tetherLbl,
+          makeElement('span', { style: { color: '#94a3b8', fontSize: '10px', marginLeft: 'auto' } }, '💡 Erase Image Alpha cuts transparent holes into dropped/pasted images')
+        );
+      }
+
+      if (!this._hasBoundGlobalKeys) {
+        this._hasBoundGlobalKeys = true;
+
+        window.addEventListener('keydown', (e) => {
+          if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+          const mod = e.ctrlKey || e.metaKey;
+          const k = e.key.toLowerCase();
+
+          if (mod && k === 'c') { e.preventDefault(); return this.copyCompositeToClipboard(null, 'native', false); }
+          if ((e.key === 'Enter' || k === 't') && this.getActiveCurve()) { e.preventDefault(); return this.triggerTextOnActiveOrCanvas(); }
+
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            if (e.altKey) {
+              e.preventDefault();
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.executeKeyInCommand('next_knot', { shiftKey: e.key === 'ArrowLeft' });
+              else this.cycleAnnotationFocus(e.key === 'ArrowUp' ? -1 : 1);
+              return;
+            }
+            const step = e.shiftKey ? 10 : 1;
+            const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
+            const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
+            if (this.nudgeSelectedEntity(dx, dy)) { e.preventDefault(); return; }
+          }
+
+          if (e.key === '[' || e.key === ']') {
             e.preventDefault();
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.executeKeyInCommand('next_knot', { shiftKey: e.key === 'ArrowLeft' });
-            else this.cycleAnnotationFocus(e.key === 'ArrowUp' ? -1 : 1);
+            const knot = this.getActiveKnot();
+            const curve = this.getActiveCurve();
+            if (!knot || !curve || this._activeKnotIdx === null) return this.cycleStrokeWidth(e.key === ']' ? 0.5 : -0.5);
+
+            knot.tangentAngleOffset = StudioGeometry.normalizeAngle((knot.tangentAngleOffset || 0) + (e.key === ']' ? 0.0872 : -0.0872));
+            knot.isExplicitTangent = Math.abs(knot.tangentAngleOffset) >= 0.0436;
+            if (!knot.isExplicitTangent) knot.tangentAngleOffset = 0;
+            this.commitCurveGeometryUpdate();
+            this.renderOutboundTangentRay(curve, this._activeKnotIdx);
+            const deg = Math.round(knot.tangentAngleOffset * (180 / Math.PI));
+            return this.showKnotToast(`Tangent Angle: ${deg > 0 ? '+' : ''}${deg}°`);
+          }
+
+          if (e.key === 'Tab') { e.preventDefault(); return this.executeKeyInCommand('next_knot', e); }
+          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return this.deleteSelectedEntity(); }
+          if (e.key === 'Escape') {
+            if (this._isDefiningExportRect) return this.toggleExportAreaMode(false);
+            document.getElementById('qa-knot-context-menu')?.remove();
+            this.inSituHud.hideTransientCursorDial();
+            if (st.selectedItem || st.activeImage) this.deselectAll();
             return;
           }
-          const step = e.shiftKey ? 10 : 1;
-          const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
-          const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
-          if (this.nudgeSelectedEntity(dx, dy)) { e.preventDefault(); return; }
-        }
 
-        if (e.key === '[' || e.key === ']') {
-          e.preventDefault();
-          const knot = this.getActiveKnot();
-          const curve = this.getActiveCurve();
-          if (!knot || !curve || this._activeKnotIdx === null) return this.cycleStrokeWidth(e.key === ']' ? 0.5 : -0.5);
+          if (mod || e.altKey) return;
+          if (k === 'q') {
+            e.preventDefault();
+            const curCurve = this.getActiveCurve();
+            return this.inSituHud.openDialAt(curCurve?.vertices?.[this._activeKnotIdx || 0]?.point || this._lastStageMousePt || [window.innerWidth / 2 - 200, 220], curCurve);
+          }
+          if (k === 'a' && e.shiftKey) { e.preventDefault(); return this.curveAnalyzer.toggle(); }
+          if (k === 'a') { e.preventDefault(); return this.toggleArrowhead(); }
+          if (k === 'l') { e.preventDefault(); return this.toggleLoopMode(); }
+          if (k === 'x') { e.preventDefault(); return this.swapActiveCurveTerminals(); }
+          if (k === 'c') { e.preventDefault(); return this.executeKeyInCommand('toggle_cusp', e); }
+          if (k === 's') { e.preventDefault(); return this.executeKeyInCommand('straighten', e); }
+          if (k === 'r') { e.preventDefault(); return this.executeKeyInCommand('reset_knot', e); }
+          if (e.key === '+' || e.key === '=') { e.preventDefault(); return this.addKnotToActiveCurve(); }
+        });
+      }
 
-          knot.tangentAngleOffset = StudioGeometry.normalizeAngle((knot.tangentAngleOffset || 0) + (e.key === ']' ? 0.0872 : -0.0872));
-          knot.isExplicitTangent = Math.abs(knot.tangentAngleOffset) >= 0.0436;
-          if (!knot.isExplicitTangent) knot.tangentAngleOffset = 0;
-          this.commitCurveGeometryUpdate();
-          this.renderOutboundTangentRay(curve, this._activeKnotIdx);
-          const deg = Math.round(knot.tangentAngleOffset * (180 / Math.PI));
-          return this.showKnotToast(`Tangent Angle: ${deg > 0 ? '+' : ''}${deg}°`);
-        }
-
-        if (e.key === 'Tab') { e.preventDefault(); return this.executeKeyInCommand('next_knot', e); }
-        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return this.deleteSelectedEntity(); }
-        if (e.key === 'Escape') {
-          if (this._isDefiningExportRect) return this.toggleExportAreaMode(false);
-          document.getElementById('qa-knot-context-menu')?.remove();
-          this.inSituHud.hideTransientCursorDial();
-          if (st.selectedItem || st.activeImage) this.deselectAll();
-          return;
-        }
-
-        if (mod || e.altKey) return;
-        if (k === 'q') {
-          e.preventDefault();
-          const curCurve = this.getActiveCurve();
-          return this.inSituHud.openDialAt(curCurve?.vertices?.[this._activeKnotIdx || 0]?.point || this._lastStageMousePt || [window.innerWidth / 2 - 200, 220], curCurve);
-        }
-        if (k === 'a' && e.shiftKey) { e.preventDefault(); return this.curveAnalyzer.toggle(); }
-        if (k === 'a') { e.preventDefault(); return this.toggleArrowhead(); }
-        if (k === 'l') { e.preventDefault(); return this.toggleLoopMode(); }
-        if (k === 'x') { e.preventDefault(); return this.swapActiveCurveTerminals(); }
-        if (k === 'c') { e.preventDefault(); return this.executeKeyInCommand('toggle_cusp', e); }
-        if (k === 's') { e.preventDefault(); return this.executeKeyInCommand('straighten', e); }
-        if (k === 'r') { e.preventDefault(); return this.executeKeyInCommand('reset_knot', e); }
-        if (e.key === '+' || e.key === '=') { e.preventDefault(); return this.addKnotToActiveCurve(); }
+      this.viewport.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.qa-on-curve-knot-handle, .qa-tangent-handle-group, .qa-segment-midpoint-group, .qa-movable-label-group, .qa-image-plate-control, .qa-selectable-callout, .qa-movable-text-badge, .qa-edge-handle, #qa-inline-tail-editor, #qa-callout-editor-dock')) return;
+        const pt = this.gestureMachine.getStagePt(e);
+        this.promptDirectTextBadge(pt[0], pt[1]);
       });
+
+      this.gestureMachine.init(this.svgSurface, this.stageBox);
     }
-
-    this.viewport.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.qa-on-curve-knot-handle, .qa-tangent-handle-group, .qa-segment-midpoint-group, .qa-movable-label-group, .qa-image-plate-control, .qa-selectable-callout, .qa-movable-text-badge, .qa-edge-handle, #qa-inline-tail-editor, #qa-callout-editor-dock')) return;
-      const pt = this.gestureMachine.getStagePt(e);
-      this.promptDirectTextBadge(pt[0], pt[1]);
-    });
-
-    this.gestureMachine.init(this.svgSurface, this.stageBox);
-  }
   setupPasteAndDropListener() {
     window.addEventListener('paste', (e) => {
       if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
@@ -1894,135 +1906,131 @@ class QuoraAnnotationComponent {
     }
 
   openAestheticTunerDialog() {
-    if (this._tunerDialog) return this._tunerDialog.bringToFront?.();
+      if (this._tunerDialog) return this._tunerDialog.bringToFront?.();
 
-    const st = this.stageState;
-    const p = st.prefs;
-    const refresh = () => { this.savePreferences(); this.updateSvgBlurFilter(); this.renderStage(); };
-    const syncSelected = (fn) => {
-      const sel = st.selectedItem;
-      if (sel && (sel.type === 'curve' || sel.type === 'text_badge')) fn(sel);
-    };
+      const st = this.stageState;
+      const p = st.prefs;
+      const refresh = () => { this.savePreferences(); this.updateSvgBlurFilter(); this.renderStage(); };
+      const syncSelected = (fn) => {
+        const sel = st.selectedItem;
+        if (sel && (sel.type === 'curve' || sel.type === 'text_badge')) fn(sel);
+      };
 
-    const makeRow = (label, ctrl) => makeElement('div', {
-      style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '5px', borderBottom: '1px solid rgba(255,255,255,0.06)' }
-    }, [makeElement('span', { style: { color: '#cbd5e1' } }, label), ctrl]);
+      const makeRow = (label, ctrl) => makeElement('div', {
+        style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '5px', borderBottom: '1px solid rgba(255,255,255,0.06)' }
+      }, [makeElement('span', { style: { color: '#cbd5e1' } }, label), ctrl]);
 
-    const makeSlider = (label, min, max, step, val, unit, onChange) => {
-      const valEl = makeElement('span', { style: { color: '#00f2fe', fontWeight: 'bold', minWidth: '44px', textAlign: 'right' } }, `${val}${unit}`);
-      const slider = makeElement('input', {
-        type: 'range', min: String(min), max: String(max), step: String(step), value: String(val),
-        style: { width: '105px', accentColor: '#00f2fe', cursor: 'pointer' },
-        oninput: (e) => {
-          const v = parseFloat(e.target.value);
-          valEl.textContent = `${v}${unit}`;
-          onChange(v);
-          refresh();
-        }
-      });
-      return makeRow(label, makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, [slider, valEl]));
-    };
-
-    const makeCheck = (label, val, onChange) => makeRow(label, makeElement('input', {
-      type: 'checkbox', checked: !!val, style: { accentColor: '#00e676', cursor: 'pointer' },
-      onchange: (e) => { onChange(e.target.checked); refresh(); }
-    }));
-
-    const makeSelect = (label, options, val, onChange) => makeRow(label, makeElement('select', {
-      style: { background: '#0d1117', color: '#00f2fe', border: '1px solid #30363d', borderRadius: '4px', padding: '2px 6px', fontSize: '10.5px', fontFamily: 'monospace', outline: 'none' },
-      onchange: (e) => { onChange(e.target.value); refresh(); }
-    }, options.map(([value, text]) => makeElement('option', { value, selected: value === val }, text))));
-
-    const bgColorInput = makeElement('input', {
-      type: 'color', value: p.textBoxBgColor || '#090d16',
-      style: { width: '26px', height: '18px', padding: '0', border: '1px solid #334155', borderRadius: '4px', background: 'none', cursor: 'pointer' },
-      oninput: (e) => { p.textBoxBgColor = e.target.value; p.textBoxBgEnabled = true; refresh(); }
-    });
-
-    const makeShadeChip = (label, hex) => makeElement('button', {
-      className: 'dr-nav-btn', style: { padding: '1px 6px', fontSize: '9.5px' },
-      onclick: () => { p.textBoxBgColor = hex; p.textBoxBgEnabled = true; bgColorInput.value = hex; refresh(); }
-    }, label);
-
-    const secHdr = (txt, color, top = false) => makeElement('strong', { style: { color, ...(top ? { marginTop: '4px' } : {}) } }, txt);
-
-    const content = makeElement('div', {
-      style: {
-        display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 12px', color: '#f8fafc',
-        fontFamily: 'monospace', fontSize: '11px', background: '#070a13', overflowY: 'auto', maxHeight: '100%', boxSizing: 'border-box'
-      }
-    }, [
-      secHdr('💬 Text & Callout Frame', '#00f2fe'),
-      makeSelect('Font Family', [
-        ["'Architects Daughter', cursive, sans-serif", 'Architects Daughter'],
-        ['system-ui, -apple-system, sans-serif', 'Clean Sans-Serif'],
-        ['monospace', 'Technical Mono'],
-        ['Georgia, serif', 'Editorial Serif']
-      ], st.fontFamily, (v) => { st.fontFamily = p.fontFamily = v; this.ensureFontLoaded(v); syncSelected(a => { a.fontFamily = v; }); }),
-      makeSlider('Text Size', 11, 48, 1, st.fontSize || 20, 'px', (v) => {
-        st.fontSize = p.fontSize = v;
-        if (this.fontSizeBadge) this.fontSizeBadge.textContent = `${v}px`;
-        syncSelected(a => { a.fontSize = v; });
-      }),
-      makeSelect('Frame Style', [['bracket', '◺ Bracket'], ['box', '◻ Full Box'], ['pill', '💊 Pill'], ['none', 'Plain']], st.boxStyle || 'bracket', (v) => {
-        st.boxStyle = p.boxStyle = v; syncSelected(a => { a.boxStyle = v; });
-      }),
-      secHdr('✨ Text Glow & Legibility', '#c084fc', true),
-      makeSelect('Text Glow Mode', [
-        ['match', 'Follow Style (Ink=Shadow / Neon=Glow)'], ['neon', 'Always Neon Glow'],
-        ['halo', 'Dark Outline Halo Only'], ['shadow', 'Ink Drop Shadow'], ['none', 'Flat (None)']
-      ], p.textGlowMode || 'match', (v) => { p.textGlowMode = v; }),
-      makeSlider('Text Glow Intensity', 0.4, 3.5, 0.1, p.textGlowIntensity ?? 1.8, 'x', (v) => { p.textGlowIntensity = v; }),
-      makeSlider('Text Glow Blur', 0.5, 14, 0.5, p.textGlowBlur ?? 5.5, 'px', (v) => { p.textGlowBlur = v; }),
-      makeSlider('Text Glow Spread', 0, 8, 0.5, p.textGlowSpread ?? 3.5, 'px', (v) => { p.textGlowSpread = v; }),
-      makeSlider('Text Glow Opacity', 0.0, 1.0, 0.05, p.textGlowOpacity ?? 0.92, '', (v) => { p.textGlowOpacity = v; }),
-      makeSlider('Neon Core Saturation', 0.0, 1.0, 0.05, p.textCoreSaturation ?? 0.30, '', (v) => { p.textCoreSaturation = v; }),
-      makeCheck('Dark Outline Halo (Extra Contrast)', !!p.textReadabilityHalo, (v) => { p.textReadabilityHalo = v; }),
-      secHdr('🌫️ Text Backdrop Pill', '#ffd700', true),
-      makeCheck('Enable Backdrop Behind Text', !!p.textBoxBgEnabled, (v) => {
-        p.textBoxBgEnabled = v;
-        if (v && (!p.textBoxBgOpacity || p.textBoxBgOpacity < 0.1)) p.textBoxBgOpacity = 0.55;
-      }),
-      makeRow('Backdrop Color', makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, [
-        makeShadeChip('Black', '#070a13'), makeShadeChip('Gray', '#475569'), makeShadeChip('White', '#f8fafc'), bgColorInput
-      ])),
-      makeSlider('Backdrop Opacity', 0.0, 0.95, 0.05, p.textBoxBgOpacity ?? 0.55, '', (v) => { p.textBoxBgOpacity = v; p.textBoxBgEnabled = v > 0.02; }),
-      makeSlider('Backdrop Blur / Feather', 0, 12, 0.5, p.textBoxBgBlur ?? 4.0, 'px', (v) => { p.textBoxBgBlur = v; p.textBoxBgEnabled = true; }),
-      secHdr('🪢 Spline, Tether & Export', '#00e676', true),
-      makeSlider('Curve Glow Bloom', 1, 18, 0.5, p.curveGlowBlur || 6.0, 'px', (v) => { p.curveGlowBlur = v; }),
-      makeSlider('String-Tether Lead', 8, 64, 2, p.tetherLength || 32, 'px', (v) => { p.tetherLength = st.tetherLength = v; }),
-      makeCheck('CAD Constant Stroke on Zoom', !!st.cadStrokeMode, (v) => { st.cadStrokeMode = p.cadStrokeMode = v; this.applyViewportTransform(); }),
-      makeSelect('Export Background', [['matte', 'Solid Matte (#090d16)'], ['transparent', 'Transparent Alpha PNG']], p.exportBgMode || 'matte', (v) => { p.exportBgMode = v; }),
-      makeSelect('Export Scale', [['1', '1x Screen'], ['2', '2x Retina'], ['3', '3x Hi-Res']], String(p.exportMultiplier || 2), (v) => { p.exportMultiplier = parseFloat(v); }),
-      makeElement('div', { style: { display: 'flex', gap: '6px', paddingTop: '8px', marginTop: '4px', borderTop: '1px solid #1e293b', flexWrap: 'wrap' } }, [
-        makeElement('button', { className: 'dr-nav-btn primary', style: { flex: 1, justifyContent: 'center', fontSize: '10.5px', padding: '5px 8px' }, onclick: (e) => this.exportSettingsToClipboard(e.currentTarget) }, '📋 Copy Settings'),
-        makeElement('button', { className: 'dr-nav-btn', style: { fontSize: '10.5px', padding: '5px 8px', color: '#00f2fe', borderColor: 'rgba(0,242,254,0.4)' }, onclick: () => this.importSettingsFromClipboard() }, '📥 Paste'),
-        makeElement('button', {
-          className: 'dr-nav-btn', style: { fontSize: '10.5px', padding: '5px 8px', color: '#ff7b72' },
-          onclick: () => {
-            localStorage.removeItem('quoratoys_prefs_v1');
-            this.initPreferences();
-            this.updateSvgBlurFilter();
-            this.renderStage();
-            this._tunerDialog.close();
-            this.openAestheticTunerDialog();
-            this.showKnotToast('↺ Reset to defaults');
+      const makeSlider = (label, min, max, step, val, unit, onChange) => {
+        const valEl = makeElement('span', { style: { color: '#00f2fe', fontWeight: 'bold', minWidth: '44px', textAlign: 'right' } }, `${val}${unit}`);
+        const slider = makeElement('input', {
+          type: 'range', min: String(min), max: String(max), step: String(step), value: String(val),
+          style: { width: '105px', accentColor: '#00f2fe', cursor: 'pointer' },
+          oninput: (e) => {
+            const v = parseFloat(e.target.value);
+            valEl.textContent = `${v}${unit}`;
+            onChange(v);
+            refresh();
           }
-        }, '↺ Reset')
-      ])
-    ]);
+        });
+        return makeRow(label, makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, [slider, valEl]));
+      };
 
-    const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
-      ? UITools.makeDialog : (opts => new DialogBox(opts));
-    this._tunerDialog = dialogMaker({
-      title: '✨ Style, Text, Glow & Defaults',
-      size: [415, 600],
-      position: [Math.max(20, window.innerWidth - 435), 72],
-      contentElement: content,
-      onClose: () => { this._tunerDialog = null; }
-    });
-  }
+      const makeCheck = (label, val, onChange) => makeRow(label, makeElement('input', {
+        type: 'checkbox', checked: !!val, style: { accentColor: '#00e676', cursor: 'pointer' },
+        onchange: (e) => { onChange(e.target.checked); refresh(); }
+      }));
 
+      const makeSelect = (label, options, val, onChange) => makeRow(label, makeElement('select', {
+        style: { background: '#0d1117', color: '#00f2fe', border: '1px solid #30363d', borderRadius: '4px', padding: '2px 6px', fontSize: '10.5px', fontFamily: 'monospace', outline: 'none' },
+        onchange: (e) => { onChange(e.target.value); refresh(); }
+      }, options.map(([value, text]) => makeElement('option', { value, selected: value === val }, text))));
+
+      const bgSwatch = makeElement('span', {
+        style: { width: '12px', height: '12px', borderRadius: '3px', background: p.textBoxBgColor || '#090d16', border: '1px solid #fff', display: 'inline-block' }
+      });
+      const bgColorBtn = makeElement('button', {
+        className: 'dr-nav-btn',
+        style: { padding: '2px 8px', fontSize: '10px' },
+        title: 'Choose backdrop color with Color Picker',
+        onclick: (e) => this.launchColorPicker('textBg', e.currentTarget)
+      }, [bgSwatch, makeElement('span', {}, 'Color')]);
+
+      const secHdr = (txt, color, top = false) => makeElement('strong', { style: { color, ...(top ? { marginTop: '4px' } : {}) } }, txt);
+
+      const content = makeElement('div', {
+        style: {
+          display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 12px', color: '#f8fafc',
+          fontFamily: 'monospace', fontSize: '11px', background: '#070a13', overflowY: 'auto', maxHeight: '100%', boxSizing: 'border-box'
+        }
+      }, [
+        secHdr('💬 Text & Callout Frame', '#00f2fe'),
+        makeSelect('Font Family', [
+          ["'Architects Daughter', cursive, sans-serif", 'Architects Daughter'],
+          ['system-ui, -apple-system, sans-serif', 'Clean Sans-Serif'],
+          ['monospace', 'Technical Mono'],
+          ['Georgia, serif', 'Editorial Serif']
+        ], st.fontFamily, (v) => { st.fontFamily = p.fontFamily = v; this.ensureFontLoaded(v); syncSelected(a => { a.fontFamily = v; }); }),
+        makeSlider('Text Size', 11, 48, 1, st.fontSize || 20, 'px', (v) => {
+          st.fontSize = p.fontSize = v;
+          if (this.fontSizeBadge) this.fontSizeBadge.textContent = `${v}px`;
+          syncSelected(a => { a.fontSize = v; });
+        }),
+        makeSelect('Frame Style', [['bracket', '◺ Bracket'], ['box', '◻ Full Box'], ['pill', '💊 Pill'], ['none', 'Plain']], st.boxStyle || 'bracket', (v) => {
+          st.boxStyle = p.boxStyle = v; syncSelected(a => { a.boxStyle = v; });
+        }),
+        secHdr('✨ Text Glow & Legibility', '#c084fc', true),
+        makeSelect('Text Glow Mode', [
+          ['match', 'Follow Style (Ink=Shadow / Neon=Glow)'], ['neon', 'Always Neon Glow'],
+          ['halo', 'Dark Outline Halo Only'], ['shadow', 'Ink Drop Shadow'], ['none', 'Flat (None)']
+        ], p.textGlowMode || 'match', (v) => { p.textGlowMode = v; }),
+        makeSlider('Text Glow Intensity', 0.4, 3.5, 0.1, p.textGlowIntensity ?? 1.8, 'x', (v) => { p.textGlowIntensity = v; }),
+        makeSlider('Text Glow Blur', 0.5, 14, 0.5, p.textGlowBlur ?? 5.5, 'px', (v) => { p.textGlowBlur = v; }),
+        makeSlider('Text Glow Spread', 0, 8, 0.5, p.textGlowSpread ?? 3.5, 'px', (v) => { p.textGlowSpread = v; }),
+        makeSlider('Text Glow Opacity', 0.0, 1.0, 0.05, p.textGlowOpacity ?? 0.92, '', (v) => { p.textGlowOpacity = v; }),
+        makeSlider('Neon Core Saturation', 0.0, 1.0, 0.05, p.textCoreSaturation ?? 0.30, '', (v) => { p.textCoreSaturation = v; }),
+        makeCheck('Dark Outline Halo (Extra Contrast)', !!p.textReadabilityHalo, (v) => { p.textReadabilityHalo = v; }),
+        secHdr('🌫️ Text Backdrop Pill', '#ffd700', true),
+        makeCheck('Enable Backdrop Behind Text', !!p.textBoxBgEnabled, (v) => {
+          p.textBoxBgEnabled = v;
+          if (v && (!p.textBoxBgOpacity || p.textBoxBgOpacity < 0.1)) p.textBoxBgOpacity = 0.55;
+        }),
+        makeRow('Backdrop Color', bgColorBtn),
+        makeSlider('Backdrop Opacity', 0.0, 0.95, 0.05, p.textBoxBgOpacity ?? 0.55, '', (v) => { p.textBoxBgOpacity = v; p.textBoxBgEnabled = v > 0.02; }),
+        makeSlider('Backdrop Blur / Feather', 0, 12, 0.5, p.textBoxBgBlur ?? 4.0, 'px', (v) => { p.textBoxBgBlur = v; p.textBoxBgEnabled = true; }),
+        secHdr('🪢 Spline, Tether & Export', '#00e676', true),
+        makeSlider('Curve Glow Bloom', 1, 18, 0.5, p.curveGlowBlur || 6.0, 'px', (v) => { p.curveGlowBlur = v; }),
+        makeSlider('String-Tether Lead', 8, 64, 2, p.tetherLength || 32, 'px', (v) => { p.tetherLength = st.tetherLength = v; }),
+        makeCheck('CAD Constant Stroke on Zoom', !!st.cadStrokeMode, (v) => { st.cadStrokeMode = p.cadStrokeMode = v; this.applyViewportTransform(); }),
+        makeSelect('Export Background', [['matte', 'Solid Matte (#090d16)'], ['transparent', 'Transparent Alpha PNG']], p.exportBgMode || 'matte', (v) => { p.exportBgMode = v; }),
+        makeSelect('Export Scale', [['1', '1x Screen'], ['2', '2x Retina'], ['3', '3x Hi-Res']], String(p.exportMultiplier || 2), (v) => { p.exportMultiplier = parseFloat(v); }),
+        makeElement('div', { style: { display: 'flex', gap: '6px', paddingTop: '8px', marginTop: '4px', borderTop: '1px solid #1e293b', flexWrap: 'wrap' } }, [
+          makeElement('button', { className: 'dr-nav-btn primary', style: { flex: 1, justifyContent: 'center', fontSize: '10.5px', padding: '5px 8px' }, onclick: (e) => this.exportSettingsToClipboard(e.currentTarget) }, '📋 Copy Settings'),
+          makeElement('button', { className: 'dr-nav-btn', style: { fontSize: '10.5px', padding: '5px 8px', color: '#00f2fe', borderColor: 'rgba(0,242,254,0.4)' }, onclick: () => this.importSettingsFromClipboard() }, '📥 Paste'),
+          makeElement('button', {
+            className: 'dr-nav-btn', style: { fontSize: '10.5px', padding: '5px 8px', color: '#ff7b72' },
+            onclick: () => {
+              localStorage.removeItem('quoratoys_prefs_v1');
+              this.initPreferences();
+              this.updateSvgBlurFilter();
+              this.renderStage();
+              this._tunerDialog.close();
+              this.openAestheticTunerDialog();
+              this.showKnotToast('↺ Reset to defaults');
+            }
+          }, '↺ Reset')
+        ])
+      ]);
+
+      const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
+        ? UITools.makeDialog : (opts => new DialogBox(opts));
+      this._tunerDialog = dialogMaker({
+        title: '✨ Style, Text, Glow & Defaults',
+        size: [415, 600],
+        position: [Math.max(20, window.innerWidth - 435), 72],
+        contentElement: content,
+        onClose: () => { this._tunerDialog = null; }
+      });
+    }
   setLineStyle(nextStyle) {
       this.stageState.lineStyle = nextStyle;
       if (this.stageState.prefs) {

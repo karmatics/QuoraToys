@@ -1,7 +1,7 @@
 {
   "name": "QuoraToys",
-  "version": "2.9.9",
-  "description": "QuoraToys: Interactive visual solvers, kinetic vector annotations, living documentation, and in-situ browser tools",
+  "version": "3.0.0",
+  "description": "QuoraToys: Clean Studio, dual-background & hue-to-alpha matting, kinetic vector annotations, living documentation, and Spot-the-Difference",
   "type": "luno-web-app",
   "mainClass": "QuoraToysApp",
   "entrypoint": {
@@ -32,6 +32,7 @@
     "js/QuoraBookmarkletComponent.js",
     "js/QuoraExtensionComponent.js",
     "js/QuoraArchiverComponent.js",
+    "js/QuoraMinimalStudio.js",
     "js/QuoraToysApp.js"
   ],
   "library": [

@@ -237,22 +237,24 @@ class QuoraToysApp {
       this._teardownDocs();
       this.rootElement = null;
     }
+
   openAppView() {
-      this._teardownDocs();
-      this.viewMode = 'app';
+        this._teardownDocs();
+        this.viewMode = 'app';
 
-      document.body.classList.remove('dr-studio-mode');
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
+        document.body.classList.remove('dr-studio-mode');
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
 
-      this.rootElement.innerHTML = '';
-      this.rootElement.style.cssText = 'width:100%;height:100vh;margin:0;padding:0;overflow:hidden;box-sizing:border-box;';
+        this.rootElement.innerHTML = '';
+        this.rootElement.style.cssText = 'width:100%;height:100vh;margin:0;padding:0;overflow:hidden;box-sizing:border-box;';
 
-      if (typeof QuoraAnnotationComponent !== 'undefined') {
-        QuoraAnnotationComponent.render(this.rootElement);
+        if (typeof QuoraMinimalStudio !== 'undefined') {
+          QuoraMinimalStudio.render(this.rootElement);
+        } else if (typeof QuoraAnnotationComponent !== 'undefined') {
+          QuoraAnnotationComponent.render(this.rootElement);
+        }
       }
-    }
-
   async openDocsView(initialPageId = 'studio') {
         this._teardownDocs();
         this.viewMode = 'docs';
@@ -382,6 +384,31 @@ class QuoraToysApp {
       }
       document.body.classList.remove('dr-studio-mode');
     }
+
+  openLegacyAppView() {
+        this._teardownDocs();
+        this.viewMode = 'legacy-app';
+
+        document.body.classList.remove('dr-studio-mode');
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+
+        this.rootElement.innerHTML = '';
+        this.rootElement.style.cssText = 'width:100%;height:100vh;margin:0;padding:0;overflow:hidden;box-sizing:border-box;';
+
+        if (typeof QuoraAnnotationComponent !== 'undefined') {
+          QuoraAnnotationComponent.render(this.rootElement);
+          const returnBtn = makeElement('button', {
+            className: 'dr-nav-btn primary',
+            style: {
+              position: 'fixed', bottom: '14px', left: '14px', zIndex: '2147483645',
+              padding: '6px 14px', fontSize: '11.5px', boxShadow: '0 8px 24px rgba(0,0,0,0.65)'
+            },
+            onclick: () => this.openAppView()
+          }, '✨ Return to Clean Studio');
+          this.rootElement.appendChild(returnBtn);
+        }
+      }
 }
 
 globalThis.QuoraToysApp = QuoraToysApp;
