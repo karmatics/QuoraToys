@@ -69,98 +69,102 @@ class QuoraToys {
   }
 
   _buildWelcomeScreen() {
-      this.targetElement.innerHTML = '';
+        this.targetElement.innerHTML = '';
 
-      const welcome = document.createElement('div');
-      welcome.className = 'fdr-welcome-screen';
+        const welcome = document.createElement('div');
+        welcome.className = 'fdr-welcome-screen';
 
-      const brand = document.createElement('div');
-      brand.className = 'fdr-brand-banner';
-      brand.innerHTML = `
-        <div class="fdr-brand-icon">✨</div>
-        <div class="fdr-brand-title">QuoraToys <span class="fdr-brand-badge">Power Suite</span></div>
-      `;
+        const brand = document.createElement('div');
+        brand.className = 'fdr-brand-banner';
+        brand.innerHTML = `
+          <div class="fdr-brand-icon">✨</div>
+          <div class="fdr-brand-title">QuoraToys <span class="fdr-brand-badge">Power Suite</span></div>
+        `;
 
-      const dropzone = document.createElement('div');
-      dropzone.className = 'fdr-dropzone';
-      dropzone.innerHTML = `
-        <div class="fdr-dropzone-icon">🎨</div>
-        <div class="fdr-dropzone-title">Universal Graphic Studio &amp; Spot-the-Difference Comparator</div>
-        <div class="fdr-dropzone-subtitle">
-          Drop any image, paste with <b>Ctrl+V</b>, or choose an option below.<br>
-          Draw fluid kinetic splines, arrows, and callouts with zero effort, or solve puzzles in seconds.
-        </div>
-        <div class="fdr-dropzone-actions">
-          <button class="fdr-btn fdr-btn-accent" id="fdr-launch-annotation-direct-btn" style="background:#0284c7; border-color:#00f2fe; color:#fff; font-weight:800; padding: 8px 16px;">
-            ✏️ Launch Annotation Studio (Draw, Arrows &amp; Text)
-          </button>
-          <button class="fdr-btn fdr-btn-primary" id="fdr-choose-file-btn" style="padding: 8px 14px;">📁 Choose Image File</button>
-          <button class="fdr-btn" id="fdr-sample-puzzle-btn" style="padding: 8px 14px;">🧩 Load Sample Puzzle</button>
-        </div>
-      `;
+        const dropzone = document.createElement('div');
+        dropzone.className = 'fdr-dropzone';
+        dropzone.innerHTML = `
+          <div class="fdr-dropzone-icon">🎨</div>
+          <div class="fdr-dropzone-title">Universal Graphic Studio &amp; Spot-the-Difference Comparator</div>
+          <div class="fdr-dropzone-subtitle">
+            Drop any image, paste with <b>Ctrl+V</b>, or choose an option below.<br>
+            Draw fluid kinetic splines, arrows, and callouts with zero effort, or solve puzzles in seconds.
+          </div>
+          <div class="fdr-dropzone-actions">
+            <button class="fdr-btn fdr-btn-accent" id="fdr-launch-annotation-direct-btn" style="background:#0284c7; border-color:#00f2fe; color:#fff; font-weight:800; padding: 8px 16px;">
+              ✏️ Launch Studio (Draw, Arrows &amp; Matting)
+            </button>
+            <button class="fdr-btn fdr-btn-primary" id="fdr-choose-file-btn" style="padding: 8px 14px;">📁 Choose Image File</button>
+            <button class="fdr-btn" id="fdr-sample-puzzle-btn" style="padding: 8px 14px;">🧩 Load Sample Puzzle</button>
+          </div>
+        `;
 
-      const docs = document.createElement('div');
-      docs.className = 'fdr-docs-card';
-      docs.innerHTML = `
-        <div class="fdr-docs-header">
-          <span>💡 Two Powerful Toys in One Suite:</span>
-        </div>
-        <div class="fdr-docs-why">
-          • <b>1. The 5-Second Graphic Studio:</b> Rethinking curve drawing for the first time since the 1980s. Physical drag-lead dampening filters out hand tremors, direct rubber-wire dragging lets you bend curves effortlessly, and typing attaches architectural callouts instantly.<br>
-          • <b>2. Spot-the-Difference Shortcut Engine:</b> Let's be honest—when you've stared at a social media puzzle for five minutes and your eyes hurt, you just want to cheat. Superimpose both halves with 50% Alpha, 600ms Optical Flashing, or Zebra Stripes to make the answers jump right out at you.
-        </div>
-      `;
+        const docs = document.createElement('div');
+        docs.className = 'fdr-docs-card';
+        docs.innerHTML = `
+          <div class="fdr-docs-header">
+            <span>💡 Two Powerful Toys in One Suite:</span>
+          </div>
+          <div class="fdr-docs-why">
+            • <b>1. The 5-Second Graphic Studio:</b> Kinetic drag-lead smoothing, direct rubber-wire bending, instant callouts, background removal, recolor, and Magic Eye.<br>
+            • <b>2. Spot-the-Difference Shortcut Engine:</b> Superimpose both halves with 50% Alpha, 600ms Optical Flashing, or Zebra Stripes to make answers jump out instantly.
+          </div>
+        `;
 
-      const fileInput = document.createElement('input');
-      fileInput.type = 'file';
-      fileInput.accept = 'image/*';
-      fileInput.style.display = 'none';
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.style.display = 'none';
 
-      dropzone.addEventListener('click', (e) => {
-        if (e.target.closest('#fdr-launch-annotation-direct-btn')) {
-          if (typeof QuoraAnnotationComponent !== 'undefined' && QuoraAnnotationComponent.launchStandalone) {
-            QuoraAnnotationComponent.launchStandalone(this.sourceImage);
-          } else if (globalThis._quoraToysAppInstance) {
-            globalThis._quoraToysAppInstance.selectChapter('annotation');
+        dropzone.addEventListener('click', (e) => {
+          if (e.target.closest('#fdr-launch-annotation-direct-btn')) {
+            if (globalThis._quoraToysAppInstance?.openAppView) {
+              globalThis._quoraToysAppInstance.openAppView();
+              if (this.sourceImage) {
+                setTimeout(() => QuoraMinimalStudio.activeInstance?.addImagePlate(this.sourceImage), 60);
+              }
+            } else if (typeof QuoraMinimalStudio !== 'undefined') {
+              QuoraMinimalStudio.render(this.targetElement);
+              if (this.sourceImage) QuoraMinimalStudio.activeInstance?.addImagePlate(this.sourceImage);
+            }
+            return;
           }
-          return;
-        }
-        if (e.target.closest('#fdr-sample-puzzle-btn')) {
-          this.loadSamplePuzzle();
-          return;
-        }
-        fileInput.click();
-      });
-
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) {
-          this.loadFile(e.target.files[0]);
-        }
-      });
-
-      ['dragenter', 'dragover'].forEach(name => {
-        dropzone.addEventListener(name, (e) => {
-          e.preventDefault();
-          dropzone.classList.add('drag-active');
+          if (e.target.closest('#fdr-sample-puzzle-btn')) {
+            this.loadSamplePuzzle();
+            return;
+          }
+          fileInput.click();
         });
-      });
 
-      ['dragleave', 'drop'].forEach(name => {
-        dropzone.addEventListener(name, (e) => {
-          e.preventDefault();
-          dropzone.classList.remove('drag-active');
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            this.loadFile(e.target.files[0]);
+          }
         });
-      });
 
-      dropzone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        this.handleDrop(e);
-      });
+        ['dragenter', 'dragover'].forEach(name => {
+          dropzone.addEventListener(name, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('drag-active');
+          });
+        });
 
-      welcome.append(brand, dropzone, docs, fileInput);
-      this.targetElement.appendChild(welcome);
-      this.welcomeElement = welcome;
-    }
+        ['dragleave', 'drop'].forEach(name => {
+          dropzone.addEventListener(name, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('drag-active');
+          });
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          this.handleDrop(e);
+        });
+
+        welcome.append(brand, dropzone, docs, fileInput);
+        this.targetElement.appendChild(welcome);
+        this.welcomeElement = welcome;
+      }
   _initGlobalListeners() {
     this._onPaste = (e) => {
       if (e.clipboardData && e.clipboardData.items) {
@@ -329,105 +333,112 @@ class QuoraToys {
   }
 
   openMainWindow() {
-      if (this.mainDialog) {
-        this.mainDialog.close();
-        this.mainDialog = null;
-      }
-      if (this.overlayDialog) {
-        this.overlayDialog.close();
-        this.overlayDialog = null;
-      }
-
-      const leftSafe = (typeof SidePanel !== 'undefined' && SidePanel.getInstances()?.left?.isOpen)
-        ? (SidePanel.getInstances().left.width || 300)
-        : 0;
-
-      const availW = Math.max(300, (window.innerWidth || 1024) - leftSafe - 60);
-      const availH = Math.max(200, (window.innerHeight || 768) - 120);
-      const overheadH = 75;
-
-      const scaleX = availW / this.naturalWidth;
-      const scaleY = (availH - overheadH) / this.naturalHeight;
-      this.zoom = Math.max(0.2, Math.min(1.0, Math.min(scaleX, scaleY)));
-
-      const initialW = Math.round(this.naturalWidth * this.zoom);
-      const initialH = Math.round(this.naturalHeight * this.zoom) + overheadH;
-      const initialLeft = leftSafe + 24;
-
-      const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
-        ? UITools.makeDialog
-        : (opts => new DialogBox(opts));
-
-      this.mainDialog = dialogMaker({
-        title: `${this.currentTitle || 'Source Image'} (${this.naturalWidth}×${this.naturalHeight})`,
-        size: [initialW, initialH],
-        position: [initialLeft, 40],
-        noPadding: true,
-        allowTransparency: false,
-        allowMaximize: true,
-        onClose: () => {
-          if (this.overlayDialog) this.overlayDialog.close();
-          if (this.solutionDialog) this.solutionDialog.close();
-          if (this.welcomeElement) this.welcomeElement.style.display = 'flex';
+        if (this.mainDialog) {
+          this.mainDialog.close();
+          this.mainDialog = null;
         }
-      });
+        if (this.overlayDialog) {
+          this.overlayDialog.close();
+          this.overlayDialog = null;
+        }
 
-      const content = this.mainDialog.contentElement;
-      content.style.display = 'flex';
-      content.style.flexDirection = 'column';
-      content.style.width = '100%';
-      content.style.height = '100%';
+        const leftSafe = (typeof SidePanel !== 'undefined' && SidePanel.getInstances()?.left?.isOpen)
+          ? (SidePanel.getInstances().left.width || 300)
+          : 0;
 
-      const toolbar = document.createElement('div');
-      toolbar.className = 'fdr-window-toolbar';
+        const availW = Math.max(300, (window.innerWidth || 1024) - leftSafe - 60);
+        const availH = Math.max(200, (window.innerHeight || 768) - 120);
+        const overheadH = 75;
 
-      const actionGroup = document.createElement('div');
-      actionGroup.className = 'fdr-toolbar-group';
+        const scaleX = availW / this.naturalWidth;
+        const scaleY = (availH - overheadH) / this.naturalHeight;
+        this.zoom = Math.max(0.2, Math.min(1.0, Math.min(scaleX, scaleY)));
 
-      this.cropBtn = document.createElement('button');
-      this.cropBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-accent';
-      this.cropBtn.innerHTML = '✂ Crop Region';
-      this.cropBtn.onclick = () => this.toggleCropMode();
+        const initialW = Math.round(this.naturalWidth * this.zoom);
+        const initialH = Math.round(this.naturalHeight * this.zoom) + overheadH;
+        const initialLeft = leftSafe + 24;
 
-      const drawStudioBtn = document.createElement('button');
-      drawStudioBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-primary';
-      drawStudioBtn.innerHTML = '✏️ Open in Annotation Studio';
-      drawStudioBtn.title = 'Open this image directly in the Universal Graphic & Annotation Studio';
-      drawStudioBtn.onclick = () => {
-        QuoraAnnotationComponent.launchStandalone(this.sourceImage);
-      };
+        const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
+          ? UITools.makeDialog
+          : (opts => new DialogBox(opts));
 
-      actionGroup.append(this.cropBtn, drawStudioBtn);
-      toolbar.append(actionGroup);
-      content.appendChild(toolbar);
+        this.mainDialog = dialogMaker({
+          title: `${this.currentTitle || 'Source Image'} (${this.naturalWidth}×${this.naturalHeight})`,
+          size: [initialW, initialH],
+          position: [initialLeft, 40],
+          noPadding: true,
+          allowTransparency: false,
+          allowMaximize: true,
+          onClose: () => {
+            if (this.overlayDialog) this.overlayDialog.close();
+            if (this.solutionDialog) this.solutionDialog.close();
+            if (this.welcomeElement) this.welcomeElement.style.display = 'flex';
+          }
+        });
 
-      this.mainViewport = document.createElement('div');
-      this.mainViewport.className = 'fdr-image-viewport';
+        const content = this.mainDialog.contentElement;
+        content.style.display = 'flex';
+        content.style.flexDirection = 'column';
+        content.style.width = '100%';
+        content.style.height = '100%';
 
-      this.mainImgElement = document.createElement('img');
-      this.mainImgElement.className = 'fdr-main-image';
-      this.mainImgElement.src = this.imageSourceUrl;
-      this.mainImgElement.style.width = `${Math.round(this.naturalWidth * this.zoom)}px`;
-      this.mainImgElement.style.height = `${Math.round(this.naturalHeight * this.zoom)}px`;
+        const toolbar = document.createElement('div');
+        toolbar.className = 'fdr-window-toolbar';
 
-      this.cropSurface = document.createElement('div');
-      this.cropSurface.className = 'fdr-crop-surface';
-      this.cropSurface.style.display = 'none';
+        const actionGroup = document.createElement('div');
+        actionGroup.className = 'fdr-toolbar-group';
 
-      this.selectionBox = document.createElement('div');
-      this.selectionBox.className = 'fdr-selection-box';
+        this.cropBtn = document.createElement('button');
+        this.cropBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-accent';
+        this.cropBtn.innerHTML = '✂ Crop Region';
+        this.cropBtn.onclick = () => this.toggleCropMode();
 
-      this.selectionTooltip = document.createElement('div');
-      this.selectionTooltip.className = 'fdr-selection-tooltip';
-      this.selectionBox.appendChild(this.selectionTooltip);
+        const drawStudioBtn = document.createElement('button');
+        drawStudioBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-primary';
+        drawStudioBtn.innerHTML = '✏️ Open in Studio';
+        drawStudioBtn.title = 'Open this image in QuoraMinimalStudio';
+        drawStudioBtn.onclick = () => {
+          if (typeof QuoraMinimalStudio !== 'undefined' && QuoraMinimalStudio.activeInstance?.rootEl?.isConnected) {
+            document.getElementById('qms-spotdiff-modal')?.remove();
+            document.getElementById('qms-spotdiff-close-btn')?.remove();
+            QuoraMinimalStudio.activeInstance.addImagePlate(this.sourceImage);
+          } else if (globalThis._quoraToysAppInstance?.openAppView) {
+            globalThis._quoraToysAppInstance.openAppView();
+            setTimeout(() => QuoraMinimalStudio.activeInstance?.addImagePlate(this.sourceImage), 60);
+          }
+        };
 
-      this._bindCropEvents();
+        actionGroup.append(this.cropBtn, drawStudioBtn);
+        toolbar.append(actionGroup);
+        content.appendChild(toolbar);
 
-      this.mainViewport.append(this.mainImgElement, this.cropSurface, this.selectionBox);
-      content.appendChild(this.mainViewport);
+        this.mainViewport = document.createElement('div');
+        this.mainViewport.className = 'fdr-image-viewport';
 
-      this.setCropMode(true);
-    }
+        this.mainImgElement = document.createElement('img');
+        this.mainImgElement.className = 'fdr-main-image';
+        this.mainImgElement.src = this.imageSourceUrl;
+        this.mainImgElement.style.width = `${Math.round(this.naturalWidth * this.zoom)}px`;
+        this.mainImgElement.style.height = `${Math.round(this.naturalHeight * this.zoom)}px`;
+
+        this.cropSurface = document.createElement('div');
+        this.cropSurface.className = 'fdr-crop-surface';
+        this.cropSurface.style.display = 'none';
+
+        this.selectionBox = document.createElement('div');
+        this.selectionBox.className = 'fdr-selection-box';
+
+        this.selectionTooltip = document.createElement('div');
+        this.selectionTooltip.className = 'fdr-selection-tooltip';
+        this.selectionBox.appendChild(this.selectionTooltip);
+
+        this._bindCropEvents();
+
+        this.mainViewport.append(this.mainImgElement, this.cropSurface, this.selectionBox);
+        content.appendChild(this.mainViewport);
+
+        this.setCropMode(true);
+      }
   setCropMode(enable) {
     this.isCropMode = enable;
     if (this.cropBtn) {
@@ -1180,50 +1191,45 @@ class QuoraToys {
   }
 
   sendToGraphicStudio() {
-      if (!this.sourceImage || !this.activeCrop) return;
+        if (!this.sourceImage || !this.activeCrop) return;
 
-      let baseOrigin = { x: this.activeCrop.x, y: this.activeCrop.y };
-      if (this.overlayDialog && this.overlayViewport && this.mainImgElement) {
-        const mainRect = this.mainImgElement.getBoundingClientRect();
-        const ovRect = this.overlayViewport.getBoundingClientRect();
-        baseOrigin = {
-          x: Math.round((ovRect.left - mainRect.left) / this.zoom),
-          y: Math.round((ovRect.top - mainRect.top) / this.zoom)
-        };
-      }
-
-      const payload = {
-        sourceImage: this.sourceImage,
-        activeCrop: this.activeCrop,
-        baseOrigin,
-        diffCircles: this.diffCircles
-      };
-
-      if (typeof this.env?.onSendToStudio === 'function') {
-        if (this.overlayDialog) this.overlayDialog.close();
-        if (this.mainDialog) this.mainDialog.close();
-        if (this.solutionDialog) this.solutionDialog.close();
-        this.env.onSendToStudio(payload);
-        return;
-      }
-
-      if (typeof QuoraMinimalStudio !== 'undefined' && QuoraMinimalStudio.activeInstance?.rootEl?.isConnected) {
-        document.getElementById('qms-spotdiff-modal')?.remove();
-        document.getElementById('qms-spotdiff-close-btn')?.remove();
-        QuoraMinimalStudio.activeInstance.importSpotDiffDataset(payload);
-        return;
-      }
-
-      if (globalThis._quoraToysAppInstance) {
-        globalThis._quoraToysAppInstance.selectChapter('annotation');
-      }
-
-      setTimeout(() => {
-        if (typeof QuoraAnnotationComponent !== 'undefined' && QuoraAnnotationComponent.loadExternalDataset) {
-          QuoraAnnotationComponent.loadExternalDataset(payload);
+        let baseOrigin = { x: this.activeCrop.x, y: this.activeCrop.y };
+        if (this.overlayDialog && this.overlayViewport && this.mainImgElement) {
+          const mainRect = this.mainImgElement.getBoundingClientRect();
+          const ovRect = this.overlayViewport.getBoundingClientRect();
+          baseOrigin = {
+            x: Math.round((ovRect.left - mainRect.left) / this.zoom),
+            y: Math.round((ovRect.top - mainRect.top) / this.zoom)
+          };
         }
-      }, 180);
-    }
+
+        const payload = {
+          sourceImage: this.sourceImage,
+          activeCrop: this.activeCrop,
+          baseOrigin,
+          diffCircles: this.diffCircles
+        };
+
+        if (typeof this.env?.onSendToStudio === 'function') {
+          if (this.overlayDialog) this.overlayDialog.close();
+          if (this.mainDialog) this.mainDialog.close();
+          if (this.solutionDialog) this.solutionDialog.close();
+          this.env.onSendToStudio(payload);
+          return;
+        }
+
+        if (typeof QuoraMinimalStudio !== 'undefined' && QuoraMinimalStudio.activeInstance?.rootEl?.isConnected) {
+          document.getElementById('qms-spotdiff-modal')?.remove();
+          document.getElementById('qms-spotdiff-close-btn')?.remove();
+          QuoraMinimalStudio.activeInstance.importSpotDiffDataset(payload);
+          return;
+        }
+
+        if (globalThis._quoraToysAppInstance?.openAppView) {
+          globalThis._quoraToysAppInstance.openAppView();
+          setTimeout(() => QuoraMinimalStudio.activeInstance?.importSpotDiffDataset(payload), 120);
+        }
+      }
   _drawClippedCircle(ctx, img, cx, cy, r, drawX, drawY, alpha = 1.0) {
     ctx.save();
     ctx.beginPath();

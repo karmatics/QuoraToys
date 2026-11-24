@@ -74,45 +74,45 @@ class QuoraAnnotationContent {
   }
 
   static manifest() {
-      return [
-        {
-          section: 'annotation_studio',
-          partLabel: 'Chapter 1 • Live Studio',
-          title: 'Interactive Annotation & Vector Canvas',
-          blocks: [
-            { id: 'comp_annotation', type: 'component', component: 'QuoraAnnotationComponent' }
-          ]
-        },
-        {
-          section: 'unified_recon',
-          partLabel: 'Chapter 1 • System Evolution',
-          title: 'The Unified Hybrid Pen & Ambient Canvas Architecture',
-          blocks: [
-            { id: 'p_living_plan_update', type: 'p' },
-            { id: 'sidebar_living_plan_roadmap', type: 'sidebar', kicker: 'Iteration Plan', title: 'Text, Glow, HUD & Export Architecture' },
-            { id: 'p_hybrid_pen_intro', type: 'p' },
-            { id: 'sidebar_hybrid_pen_mechanics', type: 'sidebar', kicker: 'Unified Input', title: 'Tether Backup-Erase, Slack Zone & Drawstring' },
-            { id: 'p_cusp_plan', type: 'p' },
-            { id: 'sidebar_cusp_plan', type: 'sidebar', kicker: 'Next Milestone', title: 'Slack-String Redirection & Persistent Cusp Plan' },
-            { id: 'p_pause_clutch_handrest', type: 'p' },
-            { id: 'sidebar_pause_clutch', type: 'sidebar', kicker: 'Control Key Clutch', title: 'Resting Hand & String Radius Tuning' },
-            { id: 'p_self_annotating_help', type: 'p' },
-            { id: 'sidebar_meta_help', type: 'sidebar', kicker: 'Meta-UI', title: 'Interactive Help with Native Vector Annotations' },
-            { id: 'p_interview_frontier', type: 'p' },
-            { id: 'sidebar_interview_frontier', type: 'sidebar', kicker: 'Active Design Interview', title: 'Where We Are Thinking of Going Next' }
-          ]
-        },
-        {
-          section: 'annotation_techniques',
-          partLabel: 'Chapter 1 • Mathematical Engine',
-          title: 'Kinetic Drag-Lead & On-Curve Knot Relaxation',
-          blocks: [
-            { id: 'p_annot_intro_1', type: 'p' },
-            { id: 'sidebar_annot_features', type: 'sidebar', kicker: 'Ergonomics', title: 'Why Drawing in QuoraToys Feels Natural' }
-          ]
-        }
-      ];
-    }
+        return [
+          {
+            section: 'annotation_studio',
+            partLabel: 'Chapter 1 • Live Studio',
+            title: 'Interactive Annotation & Vector Canvas',
+            blocks: [
+              { id: 'comp_annotation', type: 'component', component: 'QuoraMinimalStudio', options: { embedded: true } }
+            ]
+          },
+          {
+            section: 'unified_recon',
+            partLabel: 'Chapter 1 • System Evolution',
+            title: 'The Unified Hybrid Pen & Ambient Canvas Architecture',
+            blocks: [
+              { id: 'p_living_plan_update', type: 'p' },
+              { id: 'sidebar_living_plan_roadmap', type: 'sidebar', kicker: 'Iteration Plan', title: 'Text, Glow, HUD & Export Architecture' },
+              { id: 'p_hybrid_pen_intro', type: 'p' },
+              { id: 'sidebar_hybrid_pen_mechanics', type: 'sidebar', kicker: 'Unified Input', title: 'Tether Backup-Erase, Slack Zone & Drawstring' },
+              { id: 'p_cusp_plan', type: 'p' },
+              { id: 'sidebar_cusp_plan', type: 'sidebar', kicker: 'Next Milestone', title: 'Slack-String Redirection & Persistent Cusp Plan' },
+              { id: 'p_pause_clutch_handrest', type: 'p' },
+              { id: 'sidebar_pause_clutch', type: 'sidebar', kicker: 'Control Key Clutch', title: 'Resting Hand & String Radius Tuning' },
+              { id: 'p_self_annotating_help', type: 'p' },
+              { id: 'sidebar_meta_help', type: 'sidebar', kicker: 'Meta-UI', title: 'Interactive Help with Native Vector Annotations' },
+              { id: 'p_interview_frontier', type: 'p' },
+              { id: 'sidebar_interview_frontier', type: 'sidebar', kicker: 'Active Design Interview', title: 'Where We Are Thinking of Going Next' }
+            ]
+          },
+          {
+            section: 'annotation_techniques',
+            partLabel: 'Chapter 1 • Mathematical Engine',
+            title: 'Kinetic Drag-Lead & On-Curve Knot Relaxation',
+            blocks: [
+              { id: 'p_annot_intro_1', type: 'p' },
+              { id: 'sidebar_annot_features', type: 'sidebar', kicker: 'Ergonomics', title: 'Why Drawing in QuoraToys Feels Natural' }
+            ]
+          }
+        ];
+      }
   static p_hybrid_pen_intro() {
     return [
       "In the unified ambient canvas, modal tool switching is completely eliminated. When the pen touches the canvas at $P_0$, a subtle circular deadzone radius ($R = 32\\text{px}$) appears with a fat white point indicator.",
@@ -561,11 +561,11 @@ class QuoraArchitectureContent {
     }
 
   static p_roadmap_overview() {
-      return [
-        "With dead code pruned, shared color/curve primitives moved to `Library/`, and `AlphaChannelMagic` separated into a lazy-loaded sibling app with Hue-to-Alpha restored, the roadmap shifts cleanly to unifying the Studio UI on top of `StudioEngine` + `StudioSvgRenderer` + `StudioGeometry`."
-      ];
-    }
-
+        return [
+          "With dead code pruned, shared color/curve primitives moved to `Library/`, and `AlphaChannelMagic` separated into a lazy-loaded sibling app with Hue-to-Alpha restored, the roadmap shifts cleanly to unifying the Studio UI on top of `StudioEngine` + `StudioSvgRenderer` + `StudioGeometry`.",
+          "**Update:** reading the code against the real pain points (grabbing buried graphics, trustworthy undo, touch-up brushing, mode clutter) suggests inverting that plan: lift the Minimal studio's model into the engine rather than porting the engine's UI forward. The audit, the proposed design and the open questions are in Chapter 8, pending review; treat the Upcoming UI Overhaul Priorities below as superseded until that chapter is signed off."
+        ];
+      }
   static sidebar_roadmap_steps() {
       return [
         "Completed Foundation:\n" +
@@ -631,13 +631,13 @@ class QuoraArchitectureContent {
         "• Strictly Transparent Backgrounds: `alphaByte <= 12` and `oneMinusAlpha >= 0.90` within perpendicular tolerance snap cleanly to `0` (`rgba(0,0,0,0)`) and image CSS drop-shadows stay OFF by default for crisp overlays."
       ];
     }
-  static p_ui_overhaul_handoff() {
-      return [
-        "To eliminate the legacy multi-ribbon clutter while keeping all existing capabilities reachable, `QuoraMinimalStudio` now serves as the clean-slate entry point (`QuoraToysApp.openAppView()`), while the full legacy studio (`QuoraAnnotationComponent`) remains accessible behind a single **`🎛️ Legacy / Full UI`** button.",
-        "The clean rebuild prioritizes zero-clutter visual craft: fluid clipboard paste (`Ctrl+V`) and non-overlapping drag-and-drop placement, viewport-clamped per-image floating headers, an animated grayscale `Alpha` grid / `ColorPicker` backdrop switcher, optional plate shadows (`🌑 Shadow` OFF by default for clean overlays), 1-step Dual-Background zero-haze alpha knockout, required-pick `Hue → Alpha` with a live Cursor Color Loupe, **Garbage Mask** support (direct alpha cutout or Hue-scoping), and a soft-edge alpha/restore brush."
-      ];
-    }
 
+  static p_ui_overhaul_handoff() {
+        return [
+          "`QuoraMinimalStudio` is now the single unified studio UI, split cleanly across `QuoraMinimalStudio.js`, `MinimalStudioMatting.js`, `MinimalStudioVector.js`, `MinimalStudioLayersExport.js`, `StereogramEngine.js`, `StudioGeometry.js`, and `StudioKeyRouter.js`, with all 15 legacy v1/v2 studio files retired.",
+          "The studio prioritizes zero-clutter visual craft: movable-by-default pasted/dropped images (`object` role with optional `paper` toggle), fluid kinetic drawstring curves with counterfactual `0°` tangency snapping, live-synced inline callouts, 1-step Dual-Background straight-alpha knockout, shading-preserving Recolor, live Garbage Mask painting, and a soft-edge alpha/restore/defringe brush."
+        ];
+      }
   static sidebar_ui_overhaul_handoff() {
       return [
         "Clean UI Rebuild Status & Living Architecture Plan:\n" +
