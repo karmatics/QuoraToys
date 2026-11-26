@@ -43,109 +43,112 @@ class QuoraMinimalStudio {
   }
 
   build(container) {
-    this.rootContainer = container;
-    this._initStudioPrefs();
-    this._ensureFontLoaded(this.prefs.fontFamily);
+      this.rootContainer = container;
+      this._initStudioPrefs();
+      this._ensureFontLoaded(this.prefs.fontFamily);
 
-    this.fileInput = makeElement('input', {
-      type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' },
-      onchange: (e) => { Array.from(e.target.files || []).forEach((f) => this._loadFileAsPlate(f)); e.target.value = ''; }
-    });
-    this.secondBgFileInput = makeElement('input', {
-      type: 'file', accept: 'image/*', style: { display: 'none' },
-      onchange: (e) => {
-        const f = e.target.files?.[0], targetPlate = this._pendingSecondBgPlate, anchorBtn = this._pendingPairAnchorBtn;
-        this._pendingSecondBgPlate = null; this._pendingPairAnchorBtn = null; e.target.value = '';
-        if (f && targetPlate) this._loadFileAsImage(f, (img) => this.matting.handleSuppliedPairImage(targetPlate, img, anchorBtn));
-      }
-    });
+      this.fileInput = makeElement('input', {
+        type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' },
+        onchange: (e) => { Array.from(e.target.files || []).forEach((f) => this._loadFileAsPlate(f)); e.target.value = ''; }
+      });
+      this.secondBgFileInput = makeElement('input', {
+        type: 'file', accept: 'image/*', style: { display: 'none' },
+        onchange: (e) => {
+          const f = e.target.files?.[0], targetPlate = this._pendingSecondBgPlate, anchorBtn = this._pendingPairAnchorBtn;
+          this._pendingSecondBgPlate = null; this._pendingPairAnchorBtn = null; e.target.value = '';
+          if (f && targetPlate) this._loadFileAsImage(f, (img) => this.matting.handleSuppliedPairImage(targetPlate, img, anchorBtn));
+        }
+      });
 
-    this.toolBtns = {};
-    const toolGroup = makeElement('div', { className: 'qms-seg', title: 'Active mode' });
-    [
-      ['select', '↖ Pointer', 'Smart Pointer: drag objects to slide, drag canvas/paper to draw [V]'],
-      ['draw', '✏️ Draw', 'Kinetic drawstring tool [Hold/Tap D]'],
-      ['text', '💬 Text', 'Place callout text [T]']
-    ].forEach(([id, lbl, title]) => {
-      const btn = makeElement('button', { className: `qms-seg-btn ${this.activeTool === id ? 'active' : ''}`, title, onclick: () => this._setTool(id) }, lbl);
-      this.toolBtns[id] = btn;
-      toolGroup.appendChild(btn);
-    });
+      this.toolBtns = {};
+      const toolGroup = makeElement('div', { className: 'qms-seg', title: 'Active mode' });
+      [
+        ['select', '↖ Pointer', 'Smart Pointer: drag objects to slide, drag canvas/paper to draw, dbl-click canvas for text [V]'],
+        ['draw', '✏️ Draw', 'Kinetic drawstring tool [Hold/Tap D]'],
+        ['text', '💬 Text', 'Place callout text [T]']
+      ].forEach(([id, lbl, title]) => {
+        const btn = makeElement('button', { className: `qms-seg-btn ${this.activeTool === id ? 'active' : ''}`, title, onclick: () => this._setTool(id) }, lbl);
+        this.toolBtns[id] = btn;
+        toolGroup.appendChild(btn);
+      });
 
-    this.undoBtn = makeElement('button', { className: 'qms-btn', disabled: true, title: 'Nothing to undo [Ctrl+Z]', onclick: () => this.undo() }, '↺');
-    this.redoBtn = makeElement('button', { className: 'qms-btn', disabled: true, title: 'Nothing to redo [Ctrl+Shift+Z]', onclick: () => this.redo() }, '↻');
-    this.zoomBtn = makeElement('button', { className: 'qms-btn', title: 'Reset zoom & pan [100%]', onclick: () => { this.zoom = 1.0; this.panX = 0; this.panY = 0; this._applyTransform(); } }, '100%');
+      this.undoBtn = makeElement('button', { className: 'qms-btn', disabled: true, title: 'Nothing to undo [Ctrl+Z]', onclick: () => this.undo() }, '↺');
+      this.redoBtn = makeElement('button', { className: 'qms-btn', disabled: true, title: 'Nothing to redo [Ctrl+Shift+Z]', onclick: () => this.redo() }, '↻');
+      this.zoomBtn = makeElement('button', { className: 'qms-btn', title: 'Reset zoom & pan [100%]', onclick: () => { this.zoom = 1.0; this.panX = 0; this.panY = 0; this._applyTransform(); } }, '100%');
 
-    this.alphaMainBtn = makeElement('button', {
-      className: `qms-seg-btn ${this.previewBg === 'alpha' ? 'active' : ''}`,
-      title: 'Alpha transparency grid backdrop (click ▾ for grid settings)',
-      onclick: (e) => { e.stopPropagation(); if (this.previewBg !== 'alpha') this._setPreviewBg('alpha'); else this._openAlphaSettingsPopover(this.alphaCaretBtn); }
-    }, '🏁 Alpha');
-    this.alphaCaretBtn = makeElement('button', {
-      className: `qms-seg-btn qms-seg-caret ${this.previewBg === 'alpha' ? 'active' : ''}`,
-      title: 'Alpha grid size, brightness & animation settings',
-      onclick: (e) => { e.stopPropagation(); if (this.previewBg !== 'alpha') this._setPreviewBg('alpha'); this._openAlphaSettingsPopover(this.alphaCaretBtn); }
-    }, '▾');
-    this.colorSwatchDot = makeElement('span', { className: 'qms-bg-swatch-dot', style: { background: this.previewColor } });
-    this.colorMainBtn = makeElement('button', {
-      className: `qms-seg-btn qms-color-seg-btn ${this.previewBg === 'color' ? 'active' : ''}`,
-      title: 'Solid studio backdrop color',
-      onclick: (e) => { e.stopPropagation(); this._setPreviewBg('color'); this._openBackdropColorPicker(this.colorMainBtn); }
-    }, [this.colorSwatchDot, makeElement('span', {}, 'Color')]);
-    const bgGroup = makeElement('div', { className: 'qms-seg' }, [makeElement('div', { className: 'qms-alpha-split' }, [this.alphaMainBtn, this.alphaCaretBtn]), this.colorMainBtn]);
-    this.moreBtn = makeElement('button', { className: 'qms-btn', title: 'Export crop, resolution, Layers, Command Bar, Spot Diff & Docs', onclick: (e) => { e.stopPropagation(); this._openTopMoreMenu(this.moreBtn); } }, '⋯ More ▾');
+      this.alphaMainBtn = makeElement('button', {
+        className: `qms-seg-btn ${this.previewBg === 'alpha' ? 'active' : ''}`,
+        title: 'Alpha transparency grid backdrop (click ▾ for grid settings)',
+        onclick: (e) => { e.stopPropagation(); if (this.previewBg !== 'alpha') this._setPreviewBg('alpha'); else this._openAlphaSettingsPopover(this.alphaCaretBtn); }
+      }, '🏁 Alpha');
+      this.alphaCaretBtn = makeElement('button', {
+        className: `qms-seg-btn qms-seg-caret ${this.previewBg === 'alpha' ? 'active' : ''}`,
+        title: 'Alpha grid size, brightness & animation settings',
+        onclick: (e) => { e.stopPropagation(); if (this.previewBg !== 'alpha') this._setPreviewBg('alpha'); this._openAlphaSettingsPopover(this.alphaCaretBtn); }
+      }, '▾');
+      this.colorSwatchDot = makeElement('span', { className: 'qms-bg-swatch-dot', style: { background: this.previewColor } });
+      this.colorMainBtn = makeElement('button', {
+        className: `qms-seg-btn qms-color-seg-btn ${this.previewBg === 'color' ? 'active' : ''}`,
+        title: 'Solid studio backdrop color',
+        onclick: (e) => { e.stopPropagation(); this._setPreviewBg('color'); this._openBackdropColorPicker(this.colorMainBtn); }
+      }, [this.colorSwatchDot, makeElement('span', {}, 'Color')]);
+      const bgGroup = makeElement('div', { className: 'qms-seg' }, [makeElement('div', { className: 'qms-alpha-split' }, [this.alphaMainBtn, this.alphaCaretBtn]), this.colorMainBtn]);
+      this.exportTopBtn = makeElement('button', {
+        className: 'qms-btn primary',
+        title: 'Preview/adjust export border, then Copy to Clipboard or Save PNG [Ctrl+C copies fast]',
+        onclick: (e) => { e.stopPropagation(); this.layersExport.openExportDialog(this.exportTopBtn); }
+      }, '📤 Export');
+      this.moreBtn = makeElement('button', { className: 'qms-btn', title: 'Layers, Command Bar, Spot Diff & Docs', onclick: (e) => { e.stopPropagation(); this._openTopMoreMenu(this.moreBtn); } }, '⋯ More ▾');
 
-    const topBar = makeElement('div', { className: 'qms-topbar' }, [
-      makeElement('div', { className: 'qms-group' }, [
-        makeElement('div', { className: 'qms-brand' }, [makeElement('span', {}, '✨'), makeElement('strong', {}, 'QuoraToys')]),
-        toolGroup,
-        makeElement('button', { className: 'qms-btn', title: 'Choose image(s) from disk', onclick: () => this.fileInput.click() }, '📁 Add'),
-        makeElement('button', { className: 'qms-btn', title: 'Paste image [Ctrl+V]', onclick: () => this._pasteFromClipboardButton() }, '📥 Paste'),
-        this.undoBtn, this.redoBtn, this.zoomBtn
-      ]),
-      makeElement('div', { className: 'qms-group' }, [bgGroup]),
-      makeElement('div', { className: 'qms-group' }, [
-        makeElement('button', { className: 'qms-btn primary', title: 'Copy composite PNG [Ctrl+C]', onclick: (e) => this.layersExport.copyCompositeToClipboard(e.currentTarget) }, '📋 Copy PNG'),
-        makeElement('button', { className: 'qms-btn', title: 'Download PNG file', onclick: () => this.layersExport.downloadCompositePng() }, '💾'),
-        this.moreBtn
-      ])
-    ]);
-
-    this.stageLayer = makeElement('div', { className: 'qms-stage' });
-    this.svgDefs = makeElement('svg:defs');
-    this.hoverLayer = makeElement('svg:g', { className: 'qms-hover-layer', style: { pointerEvents: 'none' } });
-    this.controlsLayer = makeElement('svg:g', { className: 'qms-controls-layer' });
-    this.transientLayer = makeElement('svg:g', { className: 'qms-transient-layer', style: { pointerEvents: 'none' } });
-    this.svgSurface = makeElement('svg:svg', { className: 'qms-svg-surface', style: { zIndex: '9000' } }, [this.svgDefs, this.hoverLayer, this.controlsLayer, this.transientLayer]);
-    this._syncSvgFilters();
-
-    this.zoomScaffold = makeElement('div', { className: 'qms-zoom-scaffold' }, [this.stageLayer, this.svgSurface]);
-    this.floatingHeaderHost = makeElement('div', { className: 'qms-floating-host' });
-    this.pickHudHost = makeElement('div', { className: 'qms-pick-hud-host' });
-    this.drawInspectorBar = makeElement('div', { className: 'qms-draw-bar' });
-    this.toastEl = makeElement('div', { className: 'qms-toast' });
-    this.emptyStateEl = makeElement('div', { className: 'qms-empty' }, [
-      makeElement('div', { className: 'qms-empty-card' }, [
-        makeElement('div', { className: 'qms-empty-icon' }, '🖼️'),
-        makeElement('h2', { className: 'qms-empty-title' }, 'Drop an Image or Press Ctrl+V'),
-        makeElement('p', { className: 'qms-empty-sub' }, 'Drag to move images, drag the canvas to draw arrows, brush edges at any size, or press / for commands.'),
-        makeElement('div', { className: 'qms-empty-actions' }, [
-          makeElement('button', { className: 'qms-btn primary', style: { padding: '8px 16px', fontSize: '12.5px' }, onclick: () => this.fileInput.click() }, '📁 Choose Image'),
-          makeElement('button', { className: 'qms-btn', style: { padding: '8px 14px', fontSize: '12.5px' }, onclick: () => this._pasteFromClipboardButton() }, '📥 Paste Clipboard')
+      const topBar = makeElement('div', { className: 'qms-topbar' }, [
+        makeElement('div', { className: 'qms-group' }, [
+          makeElement('div', { className: 'qms-brand' }, [makeElement('span', {}, '✨'), makeElement('strong', {}, 'QuoraToys')]),
+          toolGroup,
+          makeElement('button', { className: 'qms-btn', title: 'Choose image(s) from disk', onclick: () => this.fileInput.click() }, '📁 Add'),
+          makeElement('button', { className: 'qms-btn', title: 'Paste image [Ctrl+V]', onclick: () => this._pasteFromClipboardButton() }, '📥 Paste'),
+          this.undoBtn, this.redoBtn, this.zoomBtn
+        ]),
+        makeElement('div', { className: 'qms-group' }, [bgGroup]),
+        makeElement('div', { className: 'qms-group' }, [
+          this.exportTopBtn,
+          this.moreBtn
         ])
-      ])
-    ]);
+      ]);
 
-    this.viewport = makeElement('div', { className: 'qms-viewport' }, [this.zoomScaffold, this.emptyStateEl, this.floatingHeaderHost, this.pickHudHost, this.drawInspectorBar, this.toastEl]);
-    this.rootEl = makeElement('div', { className: `qms-root ${this.options?.embedded ? 'qms-embedded' : ''}` }, [this.fileInput, this.secondBgFileInput, topBar, this.viewport]);
+      this.stageLayer = makeElement('div', { className: 'qms-stage' });
+      this.svgDefs = makeElement('svg:defs');
+      this.hoverLayer = makeElement('svg:g', { className: 'qms-hover-layer', style: { pointerEvents: 'none' } });
+      this.controlsLayer = makeElement('svg:g', { className: 'qms-controls-layer' });
+      this.transientLayer = makeElement('svg:g', { className: 'qms-transient-layer', style: { pointerEvents: 'none' } });
+      this.svgSurface = makeElement('svg:svg', { className: 'qms-svg-surface', style: { zIndex: '9000' } }, [this.svgDefs, this.hoverLayer, this.controlsLayer, this.transientLayer]);
+      this._syncSvgFilters();
 
-    container.appendChild(this.rootEl);
-    this._bindInteractions();
-    this._setPreviewBg(this.previewBg, false);
-    this._syncHistoryButtons();
-    this._renderAll();
-  }
+      this.zoomScaffold = makeElement('div', { className: 'qms-zoom-scaffold' }, [this.stageLayer, this.svgSurface]);
+      this.floatingHeaderHost = makeElement('div', { className: 'qms-floating-host' });
+      this.pickHudHost = makeElement('div', { className: 'qms-pick-hud-host' });
+      this.drawInspectorBar = makeElement('div', { className: 'qms-draw-bar' });
+      this.toastEl = makeElement('div', { className: 'qms-toast' });
+      this.emptyStateEl = makeElement('div', { className: 'qms-empty' }, [
+        makeElement('div', { className: 'qms-empty-card' }, [
+          makeElement('div', { className: 'qms-empty-icon' }, '🖼️'),
+          makeElement('h2', { className: 'qms-empty-title' }, 'Drop an Image or Press Ctrl+V'),
+          makeElement('p', { className: 'qms-empty-sub' }, 'Drag to draw arrows (then just type!), double-click anywhere for text, or drag images to composite and Export.'),
+          makeElement('div', { className: 'qms-empty-actions' }, [
+            makeElement('button', { className: 'qms-btn primary', style: { padding: '8px 16px', fontSize: '12.5px' }, onclick: () => this.fileInput.click() }, '📁 Choose Image'),
+            makeElement('button', { className: 'qms-btn', style: { padding: '8px 14px', fontSize: '12.5px' }, onclick: () => this._pasteFromClipboardButton() }, '📥 Paste Clipboard')
+          ])
+        ])
+      ]);
 
+      this.viewport = makeElement('div', { className: 'qms-viewport' }, [this.zoomScaffold, this.emptyStateEl, this.floatingHeaderHost, this.pickHudHost, this.drawInspectorBar, this.toastEl]);
+      this.rootEl = makeElement('div', { className: `qms-root ${this.options?.embedded ? 'qms-embedded' : ''}` }, [this.fileInput, this.secondBgFileInput, topBar, this.viewport]);
+
+      container.appendChild(this.rootEl);
+      this._bindInteractions();
+      this._setPreviewBg(this.previewBg, false);
+      this._syncHistoryButtons();
+      this._renderAll();
+    }
   _initStudioPrefs() {
     const defaults = {
       previewBg: 'alpha', previewColor: 'rgb(15, 23, 42)', showPlateShadow: false, exportScale: 2,
@@ -198,19 +201,18 @@ class QuoraMinimalStudio {
   }
 
   _syncSvgFilters() {
-    if (!this.svgDefs) return;
-    const region = 'filterUnits="userSpaceOnUse" x="-4000" y="-4000" width="12000" height="12000"';
-    this.svgDefs.innerHTML = `
-      <filter id="qms-neon-glow" ${region}><feGaussianBlur in="SourceGraphic" stdDeviation="6.0" /></filter>
-      <filter id="qms-neon-core" ${region}><feGaussianBlur in="SourceGraphic" stdDeviation="0.5" /></filter>
-      <filter id="qms-text-glow" ${region}>
-        <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="tight" />
-        <feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="wide" />
-        <feMerge result="merged"><feMergeNode in="wide" /><feMergeNode in="tight" /></feMerge>
-        <feComponentTransfer in="merged"><feFuncA type="linear" slope="1.8" /></feComponentTransfer>
-      </filter>`;
-  }
-
+      if (!this.svgDefs) return;
+      const z = this.zoom || 1.0;
+      const dev = Math.max(1.2, 4.4 / z).toFixed(2);
+      const region = 'filterUnits="userSpaceOnUse" x="-1600" y="-1200" width="4000" height="3200"';
+      this.svgDefs.innerHTML = `
+        <filter id="qms-neon-glow" ${region}><feGaussianBlur in="SourceGraphic" stdDeviation="${dev}" /></filter>
+        <filter id="qms-text-glow" ${region}>
+          <feGaussianBlur in="SourceGraphic" stdDeviation="${Math.max(0.6, 1.5 / z).toFixed(2)}" result="tight" />
+          <feGaussianBlur in="SourceGraphic" stdDeviation="${Math.max(1.2, 4.2 / z).toFixed(2)}" result="wide" />
+          <feMerge result="merged"><feMergeNode in="wide" /><feMergeNode in="tight" /></feMerge>
+        </filter>`;
+    }
   _setPreviewBg(mode, persist = true) {
     this.previewBg = mode === 'color' ? 'color' : 'alpha';
     this.alphaMainBtn?.classList.toggle('active', this.previewBg === 'alpha');
@@ -512,77 +514,141 @@ class QuoraMinimalStudio {
   }
 
   _renderAll() {
-    this.layersExport.syncZOrder();
-    this.stageLayer.innerHTML = ''; this.controlsLayer.innerHTML = '';
-    this.emptyStateEl.style.display = (this.plates.length > 0 || (this.annotations && this.annotations.length > 0)) ? 'none' : 'flex';
-    const inv = 1 / (this.zoom || 1.0), useShadow = Boolean(this.prefs?.showPlateShadow);
-    const plateById = new Map(this.plates.map(p => [p.id, p])), annById = new Map((this.annotations || []).map(a => [a.id, a]));
-    const dimmedIds = this.layersExport.getXrayDimmedPlateIds(), isMatteView = (this.prefs?.edgeViewMode === 'matte');
-    let curBandAnns = [], curBandStartIdx = 0;
+      this.layersExport.syncZOrder();
+      this._syncSvgFilters();
+      this.stageLayer.innerHTML = ''; this.controlsLayer.innerHTML = '';
+      this.emptyStateEl.style.display = (this.plates.length > 0 || (this.annotations && this.annotations.length > 0)) ? 'none' : 'flex';
+      const inv = 1 / (this.zoom || 1.0), useShadow = Boolean(this.prefs?.showPlateShadow);
+      const plateById = new Map(this.plates.map(p => [p.id, p])), annById = new Map((this.annotations || []).map(a => [a.id, a]));
+      const dimmedIds = this.layersExport.getXrayDimmedPlateIds(), isMatteView = (this.prefs?.edgeViewMode === 'matte');
+      let curBandAnns = [], curBandStartIdx = 0;
 
-    const flushAnnBand = () => { if (curBandAnns.length) { this.stageLayer.appendChild(this.vector.createVectorBandSvg(curBandAnns, (curBandStartIdx + 1) * 10, this.activeTool === 'select')); curBandAnns = []; } };
-    this.zOrder.forEach((entry, zIdx) => {
-      if (entry.kind === 'ann') { const ann = annById.get(entry.id); if (ann && !ann._hidden) { if (!curBandAnns.length) curBandStartIdx = zIdx; curBandAnns.push(ann); } return; }
-      flushAnnBand();
-      const plate = plateById.get(entry.id); if (!plate || plate._hidden) return;
-      const isSelected = plate.id === this.selectedId, isPicking = this._pickPlateId === plate.id, isBrushing = this._brushPlateId === plate.id;
-      const maskCanvasToShow = (plate.showMask && plate.garbageMask?.canvas) ? plate.garbageMask.canvas : (this._maskOverlayPlateId === plate.id ? plate._maskPreviewCanvas : null);
-      const box = makeElement('div', {
-        className: `qms-plate ${isSelected ? 'selected' : ''} ${useShadow ? 'with-shadow' : ''} ${dimmedIds.has(plate.id) ? 'xray-dimmed' : ''}`,
-        'data-plate-id': plate.id,
-        style: { left: `${plate.x}px`, top: `${plate.y}px`, width: `${plate.width}px`, height: `${plate.height}px`, zIndex: String((zIdx + 1) * 10), backgroundColor: (plate.backdropFill && !plate._lastHueOutputCanvas && !isMatteView) ? plate.backdropFill : 'transparent', pointerEvents: 'none', outline: isSelected ? `${(2 * inv).toFixed(2)}px solid ${isBrushing ? '#f59e0b' : (isPicking ? '#ffd700' : '#00f2fe')}` : 'none' }
-      });
-      const mediaEl = this._makeMediaElement((isSelected && isMatteView) ? (this.matting.makeAlphaMatteCanvas(plate.img) || plate.img) : plate.img);
-      mediaEl.className = 'qms-plate-media'; plate._liveMediaEl = mediaEl; box.appendChild(mediaEl);
-      if (maskCanvasToShow) { const maskEl = this._makeMediaElement(maskCanvasToShow); maskEl.className = 'qms-plate-mask-overlay'; plate._liveMaskEl = maskEl; box.appendChild(maskEl); } else plate._liveMaskEl = null;
-
-      if (isSelected && !isBrushing && !isPicking && this.activeTool === 'select') {
-        const gSize = Math.max(8, 11 * inv), half = gSize / 2;
-        [{ id: 'nw', left: -half, top: -half, cursor: 'nwse-resize' }, { id: 'ne', left: plate.width - half, top: -half, cursor: 'nesw-resize' }, { id: 'se', left: plate.width - half, top: plate.height - half, cursor: 'nwse-resize' }, { id: 'sw', left: -half, top: plate.height - half, cursor: 'nesw-resize' }].forEach(c => {
-          box.appendChild(makeElement('div', { className: 'qms-grip', style: { left: `${c.left}px`, top: `${c.top}px`, width: `${gSize}px`, height: `${gSize}px`, borderWidth: `${Math.max(1, 1.6 * inv)}px`, cursor: c.cursor, pointerEvents: 'auto' }, title: 'Drag to resize (hold Shift for free aspect)', onmousedown: (e) => { e.stopPropagation(); this._closePopover(); this._startResizePlate(plate, c.id, e); } }));
+      const flushAnnBand = () => { if (curBandAnns.length) { this.stageLayer.appendChild(this.vector.createVectorBandSvg(curBandAnns, (curBandStartIdx + 1) * 10, this.activeTool === 'select')); curBandAnns = []; } };
+      this.zOrder.forEach((entry, zIdx) => {
+        if (entry.kind === 'ann') { const ann = annById.get(entry.id); if (ann && !ann._hidden) { if (!curBandAnns.length) curBandStartIdx = zIdx; curBandAnns.push(ann); } return; }
+        flushAnnBand();
+        const plate = plateById.get(entry.id); if (!plate || plate._hidden) return;
+        const isSelected = plate.id === this.selectedId;
+        const maskCanvasToShow = (plate.showMask && plate.garbageMask?.canvas) ? plate.garbageMask.canvas : (this._maskOverlayPlateId === plate.id ? plate._maskPreviewCanvas : null);
+        const box = makeElement('div', {
+          className: `qms-plate ${isSelected ? 'selected' : ''} ${useShadow ? 'with-shadow' : ''} ${dimmedIds.has(plate.id) ? 'xray-dimmed' : ''}`,
+          'data-plate-id': plate.id,
+          style: { left: `${plate.x}px`, top: `${plate.y}px`, width: `${plate.width}px`, height: `${plate.height}px`, zIndex: String((zIdx + 1) * 10), backgroundColor: (plate.backdropFill && !plate._lastHueOutputCanvas && !isMatteView) ? plate.backdropFill : 'transparent', pointerEvents: 'none', outline: 'none' }
         });
+        const mediaEl = this._makeMediaElement((isSelected && isMatteView) ? (this.matting.makeAlphaMatteCanvas(plate.img) || plate.img) : plate.img);
+        mediaEl.className = 'qms-plate-media'; plate._liveMediaEl = mediaEl; box.appendChild(mediaEl);
+        if (maskCanvasToShow) { const maskEl = this._makeMediaElement(maskCanvasToShow); maskEl.className = 'qms-plate-mask-overlay'; plate._liveMaskEl = maskEl; box.appendChild(maskEl); } else plate._liveMaskEl = null;
+        this.stageLayer.appendChild(box);
+      });
+      flushAnnBand();
+
+      const selPlate = this.getSelectedPlate();
+      if (selPlate && !selPlate._hidden) {
+        const isPicking = this._pickPlateId === selPlate.id, isBrushing = this._brushPlateId === selPlate.id;
+        const selZIdx = this.zOrder.findIndex(z => z.kind === 'plate' && z.id === selPlate.id);
+        const isBuried = selZIdx !== -1 && this.zOrder.slice(selZIdx + 1).some(z => z.kind === 'plate');
+        const outlineCol = isBrushing ? '#f59e0b' : (isPicking ? '#ffd700' : '#00f2fe');
+        this.controlsLayer.appendChild(makeElement('svg:rect', {
+          className: 'qms-sel-plate-outline',
+          x: selPlate.x, y: selPlate.y, width: selPlate.width, height: selPlate.height,
+          fill: 'none', stroke: outlineCol, 'stroke-width': String(2 * inv),
+          'stroke-dasharray': isBuried ? `${6 * inv},${4 * inv}` : 'none',
+          style: { pointerEvents: 'none' }
+        }));
+
+        if (!isBrushing && !isPicking && this.activeTool === 'select') {
+          const gSize = Math.max(8, 11 * inv), half = gSize / 2;
+          [
+            { id: 'nw', x: selPlate.x, y: selPlate.y, cursor: 'nwse-resize' },
+            { id: 'ne', x: selPlate.x + selPlate.width, y: selPlate.y, cursor: 'nesw-resize' },
+            { id: 'se', x: selPlate.x + selPlate.width, y: selPlate.y + selPlate.height, cursor: 'nwse-resize' },
+            { id: 'sw', x: selPlate.x, y: selPlate.y + selPlate.height, cursor: 'nesw-resize' }
+          ].forEach(c => {
+            const hit = makeElement('svg:rect', {
+              className: 'qms-sel-plate-grip-hit qms-grip',
+              'data-corner': c.id,
+              x: c.x - 10 * inv, y: c.y - 10 * inv, width: 20 * inv, height: 20 * inv,
+              fill: 'transparent', stroke: 'none',
+              style: { cursor: c.cursor, pointerEvents: 'all' },
+              title: 'Drag to resize (hold Shift for free aspect)'
+            });
+            const grip = makeElement('svg:rect', {
+              className: 'qms-sel-plate-grip',
+              'data-corner': c.id,
+              x: c.x - half, y: c.y - half, width: gSize, height: gSize, rx: String(2 * inv),
+              fill: '#00f2fe', stroke: '#070a13', 'stroke-width': String(1.6 * inv),
+              style: { pointerEvents: 'none' }
+            });
+            hit.addEventListener('mousedown', (e) => { e.stopPropagation(); this._closePopover(); this._startResizePlate(selPlate, c.id, e); });
+            this.controlsLayer.append(hit, grip);
+          });
+        }
       }
-      this.stageLayer.appendChild(box);
-    });
-    flushAnnBand();
 
-    const selAnn = this._getSelectedAnnotation();
-    if (selAnn && !selAnn._hidden && selAnn.type === 'curve') this.vector.renderCurveControls(selAnn, inv);
-    this._renderFloatingHeader();
-    this.layersExport.renderExportCropOverlay();
-    this.matting.renderPickGuidanceHud();
-    this._renderContextualDrawBar();
-    this.layersExport.refreshLayersPanel();
-  }
-
+      const selAnn = this._getSelectedAnnotation();
+      if (selAnn && !selAnn._hidden && selAnn.type === 'curve') this.vector.renderCurveControls(selAnn, inv);
+      this._renderFloatingHeader();
+      this.layersExport.renderExportCropOverlay();
+      this.matting.renderPickGuidanceHud();
+      this._renderContextualDrawBar();
+      this.layersExport.refreshLayersPanel();
+    }
   _makeMediaElement(imgOrCanvas) {
     if (imgOrCanvas instanceof HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = imgOrCanvas.width; c.height = imgOrCanvas.height; c.getContext('2d').drawImage(imgOrCanvas, 0, 0); c.draggable = false; return c; }
     const img = document.createElement('img'); img.src = imgOrCanvas.src; img.draggable = false; return img;
   }
 
   _renderFloatingHeader() {
-    this.floatingHeaderHost.innerHTML = '';
-    const plate = this.getSelectedPlate(); if (!plate) return;
-    const natW = plate.img.naturalWidth || plate.img.width || plate.width, natH = plate.img.naturalHeight || plate.img.height || plate.height;
-    if (this._stereogramPlateId === plate.id && plate.stereogramInfo && plate.stereogramInfo.showDots !== false) {
-      const cx = (plate.x + plate.width / 2) * this.zoom + this.panX, cy = (plate.y + 22) * this.zoom + this.panY;
-      const halfSepPx = (plate.stereogramInfo.maxSep * (plate.width / Math.max(1, natW)) * this.zoom) / 2;
-      [cx - halfSepPx, cx + halfSepPx].forEach((dx) => this.floatingHeaderHost.appendChild(makeElement('div', { style: { position: 'absolute', left: `${Math.round(dx - 7)}px`, top: `${Math.round(cy - 7)}px`, width: '14px', height: '14px', borderRadius: '50%', background: '#090d16', border: '2.5px solid rgba(255,255,255,0.94)', boxShadow: '0 2px 10px rgba(0,0,0,0.75)', pointerEvents: 'none' } })));
-    }
-    const role = this._classifyPlateRole(plate), isMod = Boolean(plate.hasAlpha || plate.backdropFill || plate.garbageMask || plate.stereogramInfo || plate.isCropped);
-    const zIdx = this.zOrder.findIndex(z => z.kind === 'plate' && z.id === plate.id);
-    const headerPill = makeElement('div', { className: 'qms-plate-header', onmousedown: (e) => e.stopPropagation() }, [
-      makeElement('span', { className: 'qms-dim-badge', title: 'Native pixel resolution' }, `${natW}×${natH}`),
-      makeElement('button', { className: 'qms-hdr-btn', style: { color: role === 'paper' ? '#ffd700' : '#00f2fe' }, title: 'Toggle Paper (drag draws) vs Object (drag slides)', onclick: (e) => { e.stopPropagation(); this._togglePlateRole(plate); } }, role === 'paper' ? '📄 Paper' : '🧩 Object'),
-      this.zOrder.length > 1 ? makeElement('span', { className: 'qms-dim-badge', style: { color: '#00e676', cursor: 'pointer' }, title: 'Open Layers Rail [Shift+L]', onclick: (e) => { e.stopPropagation(); this.layersExport.openLayersPopover(); } }, `L${zIdx + 1}/${this.zOrder.length}`) : null,
-      makeElement('button', { className: 'qms-hdr-btn', style: { color: '#00e676' }, title: 'Copy this image PNG to clipboard', onclick: (e) => { e.stopPropagation(); this.layersExport.copySinglePlateToClipboard(plate, e.currentTarget); } }, '📋 Copy'),
-      isMod ? makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ffd700' }, title: 'Revert to original image (undoable)', onclick: (e) => { e.stopPropagation(); this._revertPlate(plate); } }, '↺ Original') : null,
-      makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72', padding: '3px 7px' }, title: 'Delete image [Del]', onclick: (e) => { e.stopPropagation(); this._deleteSelectedPlate(); } }, '✕')
-    ].filter(Boolean));
-    this.floatingHeaderHost.appendChild(headerPill);
-    this._positionFloatingHeader(plate, headerPill);
-  }
+      this.floatingHeaderHost.innerHTML = '';
+      const plate = this.getSelectedPlate();
+      if (!plate) {
+        const selAnn = this._getSelectedAnnotation();
+        if (selAnn?.type === 'curve' && !selAnn._isEditingText && (!selAnn.text || !selAnn.text.trim()) && this.activeTool !== 'text' && selAnn.beziers?.length) {
+          const { anchorPt, exitVec } = this.vector.getCurveTextAnchorInfo(selAnn);
+          const [ux, uy] = StudioGeometry.normalize(exitVec || [1, 0]);
+          const isArmed = this._armedNoteCurveId === selAnn.id;
+          const pill = makeElement('button', {
+            className: `qms-ghost-note-pill ${isArmed ? 'is-armed' : 'is-muted'}`,
+            title: 'Click or start typing to add text to this curve',
+            onmousedown: (e) => e.stopPropagation(),
+            onclick: (e) => {
+              e.stopPropagation();
+              this.vector.openInlineTextEditor(selAnn, anchorPt, null);
+            }
+          }, isArmed ? '✎ Type text…' : '+ Note');
+          this.floatingHeaderHost.appendChild(pill);
+          const vpW = this.viewport?.clientWidth || 800, vpH = this.viewport?.clientHeight || 500;
+          const pw = pill.offsetWidth || 90, ph = pill.offsetHeight || 24;
+          const rawX = anchorPt[0] * this.zoom + this.panX + ux * 16 - (ux < -0.25 ? pw : (Math.abs(ux) <= 0.25 ? pw / 2 : 0));
+          const rawY = anchorPt[1] * this.zoom + this.panY + uy * 16 - ph / 2;
+          pill.style.left = `${Math.round(Math.max(8, Math.min(vpW - pw - 8, rawX)))}px`;
+          pill.style.top = `${Math.round(Math.max(8, Math.min(vpH - ph - 8, rawY)))}px`;
+        }
+        return;
+      }
 
+      const natW = plate.img.naturalWidth || plate.img.width || plate.width, natH = plate.img.naturalHeight || plate.img.height || plate.height;
+      if (this._stereogramPlateId === plate.id && plate.stereogramInfo && plate.stereogramInfo.showDots !== false) {
+        const cx = (plate.x + plate.width / 2) * this.zoom + this.panX, cy = (plate.y + 22) * this.zoom + this.panY;
+        const halfSepPx = (plate.stereogramInfo.maxSep * (plate.width / Math.max(1, natW)) * this.zoom) / 2;
+        [cx - halfSepPx, cx + halfSepPx].forEach((dx) => this.floatingHeaderHost.appendChild(makeElement('div', { style: { position: 'absolute', left: `${Math.round(dx - 7)}px`, top: `${Math.round(cy - 7)}px`, width: '14px', height: '14px', borderRadius: '50%', background: '#090d16', border: '2.5px solid rgba(255,255,255,0.94)', boxShadow: '0 2px 10px rgba(0,0,0,0.75)', pointerEvents: 'none' } })));
+      }
+      const role = this._classifyPlateRole(plate), isMod = Boolean(plate.hasAlpha || plate.backdropFill || plate.garbageMask || plate.stereogramInfo || plate.isCropped);
+      const zIdx = this.zOrder.findIndex(z => z.kind === 'plate' && z.id === plate.id);
+      const showOrder = this.zOrder.length > 1;
+      const headerPill = makeElement('div', { className: 'qms-plate-header', onmousedown: (e) => e.stopPropagation() }, [
+        makeElement('span', { className: 'qms-dim-badge', title: 'Native pixel resolution' }, `${natW}×${natH}`),
+        makeElement('button', { className: 'qms-hdr-btn', style: { color: role === 'paper' ? '#ffd700' : '#00f2fe' }, title: 'Toggle Paper (drag draws) vs Object (drag slides)', onclick: (e) => { e.stopPropagation(); this._togglePlateRole(plate); } }, role === 'paper' ? '📄 Paper' : '🧩 Object'),
+        showOrder ? makeElement('button', { className: 'qms-hdr-btn', disabled: zIdx <= 0, style: { padding: '2px 6px' }, title: 'Send image backward [Ctrl+[]', onclick: (e) => { e.stopPropagation(); this.layersExport.moveElementZ('plate', plate.id, -1); } }, '▼') : null,
+        showOrder ? makeElement('span', { className: 'qms-dim-badge', style: { color: '#00e676', cursor: 'pointer' }, title: 'Open Layers Rail [Shift+L]', onclick: (e) => { e.stopPropagation(); this.layersExport.openLayersPopover(); } }, `L${zIdx + 1}/${this.zOrder.length}`) : null,
+        showOrder ? makeElement('button', { className: 'qms-hdr-btn', disabled: zIdx >= this.zOrder.length - 1, style: { padding: '2px 6px' }, title: 'Bring image forward [Ctrl+]]', onclick: (e) => { e.stopPropagation(); this.layersExport.moveElementZ('plate', plate.id, 1); } }, '▲') : null,
+        makeElement('button', { className: 'qms-hdr-btn', style: { color: '#00e676' }, title: 'Copy this image PNG to clipboard', onclick: (e) => { e.stopPropagation(); this.layersExport.copySinglePlateToClipboard(plate, e.currentTarget); } }, '📋 Copy'),
+        isMod ? makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ffd700' }, title: 'Revert to original image (undoable)', onclick: (e) => { e.stopPropagation(); this._revertPlate(plate); } }, '↺ Original') : null,
+        makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72', padding: '3px 7px' }, title: 'Delete image [Del]', onclick: (e) => { e.stopPropagation(); this._deleteSelectedPlate(); } }, '✕')
+      ].filter(Boolean));
+      this.floatingHeaderHost.appendChild(headerPill);
+      this._positionFloatingHeader(plate, headerPill);
+    }
   _positionFloatingHeader(plate, headerPill) {
     if (!plate || !headerPill || !this.viewport) return;
     const vpW = this.viewport.clientWidth || 800, vpH = this.viewport.clientHeight || 500, pillW = headerPill.offsetWidth || 260, pillH = headerPill.offsetHeight || 32, pad = 8;
@@ -594,99 +660,102 @@ class QuoraMinimalStudio {
   }
 
   _closePopover() {
-    StereogramEngine?.stopMagicEye?.(this);
-    const hadMode = Boolean(this._huePickPlateId || this._removePlateId || this._recolorPlateId || this._brushPlateId || this._stereogramPlateId || this._pickMode || this._maskOverlayPlateId);
-    this._huePickPlateId = this._removePlateId = this._recolorPlateId = this._brushPlateId = this._stereogramPlateId = this._pickMode = this._pickPlateId = this._pickAnchorBtn = this._maskOverlayPlateId = null;
-    this.matting?.hideBrushReticle(); this.matting?.hideColorLoupe();
-    if (this._activePopover) { this._activePopover.remove(); this._activePopover = null; }
-    if (this._onPopOutside) { window.removeEventListener('mousedown', this._onPopOutside); this._onPopOutside = null; }
-    if (hadMode) this._renderAll();
-  }
+      StereogramEngine?.stopMagicEye?.(this);
+      const hadMode = Boolean(this._huePickPlateId || this._removePlateId || this._recolorPlateId || this._brushPlateId || this._stereogramPlateId || this._pickMode || this._maskOverlayPlateId || this._isExportDialogOpen || this._exportPreviewRect);
+      this._huePickPlateId = this._removePlateId = this._recolorPlateId = this._brushPlateId = this._stereogramPlateId = this._pickMode = this._pickPlateId = this._pickAnchorBtn = this._maskOverlayPlateId = null;
+      this._isExportDialogOpen = false;
+      this._exportPreviewRect = null;
+      if (this.layersExport) this.layersExport._updateExportDialogStats = null;
+      this.matting?.hideBrushReticle(); this.matting?.hideColorLoupe();
+      if (this._activePopover) { this._activePopover.remove(); this._activePopover = null; }
+      if (this._onPopOutside) { window.removeEventListener('mousedown', this._onPopOutside); this._onPopOutside = null; }
+      if (hadMode) this._renderAll();
+    }
 
   _positionAndBindPopover(pop, anchorOrSelector, extraIgnoreSelector = '') {
-    if (!pop || !this.viewport) return;
-    pop.style.maxHeight = 'calc(100% - 20px)'; pop.style.overflowY = 'auto';
-    this.viewport.appendChild(pop); this._activePopover = pop;
-    const vpRect = this.viewport.getBoundingClientRect();
-    let anchorEl = typeof anchorOrSelector === 'string' ? this.floatingHeaderHost?.querySelector(anchorOrSelector) : anchorOrSelector;
-    if (anchorEl && !anchorEl.isConnected) anchorEl = this.floatingHeaderHost?.querySelector('.qms-plate-header') || null;
-    const popW = pop.offsetWidth || 284, popH = pop.offsetHeight || 190, pad = 10;
-    let left = Math.round((vpRect.width - popW) / 2), top = 14;
-    if (anchorEl?.isConnected) {
-      const aRect = anchorEl.getBoundingClientRect();
-      if (aRect.width > 0 || aRect.height > 0) {
-        left = aRect.left - vpRect.left;
-        const below = aRect.bottom - vpRect.top + 8, above = aRect.top - vpRect.top - popH - 8;
-        top = (below + popH <= vpRect.height - pad) ? below : (above >= pad ? above : below);
+      if (!pop || !this.viewport) return;
+      pop.style.maxHeight = 'calc(100% - 20px)'; pop.style.overflowY = 'auto';
+      this.viewport.appendChild(pop); this._activePopover = pop;
+      const vpRect = this.viewport.getBoundingClientRect();
+      let anchorEl = typeof anchorOrSelector === 'string' ? this.floatingHeaderHost?.querySelector(anchorOrSelector) : anchorOrSelector;
+      if (anchorEl && !anchorEl.isConnected) anchorEl = this.floatingHeaderHost?.querySelector('.qms-plate-header') || null;
+      const popW = pop.offsetWidth || 284, popH = pop.offsetHeight || 190, pad = 10;
+      let left = Math.round((vpRect.width - popW) / 2), top = 14;
+      if (anchorEl?.isConnected) {
+        const aRect = anchorEl.getBoundingClientRect();
+        if (aRect.width > 0 || aRect.height > 0) {
+          left = aRect.left - vpRect.left;
+          const below = aRect.bottom - vpRect.top + 8, above = aRect.top - vpRect.top - popH - 8;
+          top = (below + popH <= vpRect.height - pad) ? below : (above >= pad ? above : below);
+        }
       }
+      pop.style.left = `${Math.round(Math.max(pad, Math.min(Math.max(pad, vpRect.width - popW - pad), left)))}px`;
+      pop.style.top = `${Math.round(Math.max(pad, Math.min(Math.max(pad, vpRect.height - popH - pad), top)))}px`;
+
+      const dragHeader = pop.firstElementChild; if (dragHeader) dragHeader.style.cursor = 'grab';
+      pop.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, input, select, label, a')) return;
+        e.preventDefault(); e.stopPropagation();
+        const sx = e.clientX, sy = e.clientY, ox = parseFloat(pop.style.left) || 0, oy = parseFloat(pop.style.top) || 0;
+        if (dragHeader) dragHeader.style.cursor = 'grabbing';
+        const onMove = (ev) => { const curVp = this.viewport.getBoundingClientRect(); pop.style.right = 'auto'; pop.style.left = `${Math.round(Math.max(pad, Math.min(Math.max(pad, curVp.width - (pop.offsetWidth || popW) - pad), ox + ev.clientX - sx)))}px`; pop.style.top = `${Math.round(Math.max(pad, Math.min(Math.max(pad, curVp.height - (pop.offsetHeight || popH) - pad), oy + ev.clientY - sy)))}px`; };
+        const onUp = () => { if (dragHeader) dragHeader.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+        window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+      });
+
+      this._onPopOutside = (ev) => {
+        if (!this._activePopover || this._activePopover.contains(ev.target)) return;
+        if (anchorEl?.isConnected && (ev.target === anchorEl || anchorEl.contains(ev.target))) return;
+        if (extraIgnoreSelector && ev.target.closest?.(extraIgnoreSelector)) return;
+        if (this._activePopover.classList.contains('qms-export-pop') && this.viewport?.contains(ev.target)) return;
+        const activePlateId = this._brushPlateId || this._huePickPlateId || this._pickPlateId;
+        if (activePlateId && this.viewport?.contains(ev.target) && !ev.target.closest('.qms-plate-header, .qms-draw-bar, .qms-layers-dock')) {
+          const ap = this.plates.find(p => p.id === activePlateId);
+          if (ap && this._isInsidePlate(ap, this._vpToStage(ev))) return;
+        }
+        this._closePopover();
+      };
+      setTimeout(() => window.addEventListener('mousedown', this._onPopOutside), 20);
     }
-    pop.style.left = `${Math.round(Math.max(pad, Math.min(Math.max(pad, vpRect.width - popW - pad), left)))}px`;
-    pop.style.top = `${Math.round(Math.max(pad, Math.min(Math.max(pad, vpRect.height - popH - pad), top)))}px`;
-
-    const dragHeader = pop.firstElementChild; if (dragHeader) dragHeader.style.cursor = 'grab';
-    pop.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target.closest('button, input, select, label, a')) return;
-      e.preventDefault(); e.stopPropagation();
-      const sx = e.clientX, sy = e.clientY, ox = parseFloat(pop.style.left) || 0, oy = parseFloat(pop.style.top) || 0;
-      if (dragHeader) dragHeader.style.cursor = 'grabbing';
-      const onMove = (ev) => { const curVp = this.viewport.getBoundingClientRect(); pop.style.left = `${Math.round(Math.max(pad, Math.min(Math.max(pad, curVp.width - (pop.offsetWidth || popW) - pad), ox + ev.clientX - sx)))}px`; pop.style.top = `${Math.round(Math.max(pad, Math.min(Math.max(pad, curVp.height - (pop.offsetHeight || popH) - pad), oy + ev.clientY - sy)))}px`; };
-      const onUp = () => { if (dragHeader) dragHeader.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    });
-
-    this._onPopOutside = (ev) => {
-      if (!this._activePopover || this._activePopover.contains(ev.target)) return;
-      if (anchorEl?.isConnected && (ev.target === anchorEl || anchorEl.contains(ev.target))) return;
-      if (extraIgnoreSelector && ev.target.closest?.(extraIgnoreSelector)) return;
-      const activePlateId = this._brushPlateId || this._huePickPlateId || this._pickPlateId;
-      if (activePlateId && this.viewport?.contains(ev.target) && !ev.target.closest('.qms-plate-header, .qms-draw-bar, .qms-layers-dock')) {
-        const ap = this.plates.find(p => p.id === activePlateId);
-        if (ap && this._isInsidePlate(ap, this._vpToStage(ev))) return;
-      }
-      this._closePopover();
-    };
-    setTimeout(() => window.addEventListener('mousedown', this._onPopOutside), 20);
-  }
 
   _startMovePlate(plate, e, opts = {}) {
-    const startX = e.clientX, startY = e.clientY, origX = plate.x, origY = plate.y;
-    let moved = false, snap = null, keepForward = false;
-    const myZIdx = this.zOrder.findIndex(z => z.kind === 'plate' && z.id === plate.id);
-    const isBuried = myZIdx !== -1 && this.zOrder.slice(myZIdx + 1).some(z => z.kind === 'plate');
-    const liveBox = this.stageLayer?.querySelector(`.qms-plate[data-plate-id="${plate.id}"]`), origZStyle = liveBox ? liveBox.style.zIndex : '';
-    const onDragKey = (ev) => { if (ev.key?.toLowerCase() === 'f' && moved && isBuried) { ev.preventDefault(); keepForward = !keepForward; this.showToast(keepForward ? '📌 Will keep forward on drop' : '↩ Will return to original layer on drop'); } };
+      const startX = e.clientX, startY = e.clientY, origX = plate.x, origY = plate.y;
+      let moved = false, snap = null, keepForward = false;
+      const myZIdx = this.zOrder.findIndex(z => z.kind === 'plate' && z.id === plate.id);
+      const isBuried = myZIdx !== -1 && this.zOrder.slice(myZIdx + 1).some(z => z.kind === 'plate');
+      const liveBox = this.stageLayer?.querySelector(`.qms-plate[data-plate-id="${plate.id}"]`), origZStyle = liveBox ? liveBox.style.zIndex : '';
+      const onDragKey = (ev) => { if (ev.key?.toLowerCase() === 'f' && moved && isBuried) { ev.preventDefault(); keepForward = !keepForward; this.showToast(keepForward ? '📌 Will keep forward on drop' : '↩ Will return to original layer on drop'); } };
 
-    const onMove = (ev) => {
-      const dx = Math.round((ev.clientX - startX) / this.zoom), dy = Math.round((ev.clientY - startY) / this.zoom);
-      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
-        if (this._pickPlateId === plate.id) return;
-        moved = true; this._isDraggingStageItem = true; this._clearHoverIndicator(); snap = this._captureSnapshot('Move Image');
-        if (liveBox) { liveBox.classList.add('qms-plate-lifted'); if (isBuried) { liveBox.style.zIndex = '8500'; window.addEventListener('keydown', onDragKey); } }
-      }
-      if (!moved) return;
-      plate.x = origX + dx; plate.y = origY + dy;
-      if (!this._syncPlateBoxGeometry(plate)) this._renderAll();
-    };
-    const onUp = (ev) => {
-      window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('keydown', onDragKey);
-      this._isDraggingStageItem = false;
-      if (liveBox) { liveBox.classList.remove('qms-plate-lifted'); if (origZStyle) liveBox.style.zIndex = origZStyle; }
-      if (moved && snap) {
-        this._commitSnapshot(snap);
-        if (keepForward && isBuried) this.layersExport.moveElementZ('plate', plate.id, 'front');
-        else { this._renderAll(); if (isBuried) this.layersExport.showKeepForwardChip(plate); }
-      } else if (!moved && this._pickPlateId === plate.id) {
-        if (this._pickMode === 'remove') this.matting.handleRemovePickClick(plate, ev);
-        else if (this._pickMode === 'recolor') this.matting.handleRecolorPickClick(plate, ev);
-        else if (this._pickMode === 'mask') this.matting.handleMaskPickClick(plate, ev);
-      } else if (!moved && opts.wasAlreadySelected && opts.cycleCandidates?.length > 1) {
-        const nextIdx = (opts.cycleCandidates.findIndex(h => h.id === plate.id) + 1) % opts.cycleCandidates.length;
-        this._selectHit(opts.cycleCandidates[nextIdx], `${nextIdx + 1} of ${opts.cycleCandidates.length} · `);
-      }
-    };
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-  }
-
+      const onMove = (ev) => {
+        const dx = Math.round((ev.clientX - startX) / this.zoom), dy = Math.round((ev.clientY - startY) / this.zoom);
+        if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 5) {
+          if (this._pickPlateId === plate.id) return;
+          moved = true; this._isDraggingStageItem = true; this._clearHoverIndicator(); snap = this._captureSnapshot('Move Image');
+          if (liveBox) { liveBox.classList.add('qms-plate-lifted'); if (isBuried) { liveBox.style.zIndex = '8500'; window.addEventListener('keydown', onDragKey); } }
+        }
+        if (!moved) return;
+        plate.x = origX + dx; plate.y = origY + dy;
+        if (!this._syncPlateBoxGeometry(plate)) this._renderAll();
+      };
+      const onUp = (ev) => {
+        window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); window.removeEventListener('keydown', onDragKey);
+        this._isDraggingStageItem = false;
+        if (liveBox) { liveBox.classList.remove('qms-plate-lifted'); if (origZStyle) liveBox.style.zIndex = origZStyle; }
+        if (moved && snap) {
+          this._commitSnapshot(snap);
+          if (keepForward && isBuried) this.layersExport.moveElementZ('plate', plate.id, 'front');
+          else { this._renderAll(); if (isBuried) this.layersExport.showKeepForwardChip(plate); }
+        } else if (!moved && this._pickPlateId === plate.id) {
+          if (this._pickMode === 'remove') this.matting.handleRemovePickClick(plate, ev);
+          else if (this._pickMode === 'recolor') this.matting.handleRecolorPickClick(plate, ev);
+          else if (this._pickMode === 'mask') this.matting.handleMaskPickClick(plate, ev);
+        } else if (!moved && opts.wasAlreadySelected && opts.cycleCandidates?.length > 1) {
+          const nextIdx = (opts.cycleCandidates.findIndex(h => h.id === plate.id) + 1) % opts.cycleCandidates.length;
+          this._selectHit(opts.cycleCandidates[nextIdx], `${nextIdx + 1} of ${opts.cycleCandidates.length} · `);
+        }
+      };
+      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+    }
   _startResizePlate(plate, cornerId, e) {
     const startX = e.clientX, startY = e.clientY, sw = plate.width, sh = plate.height, px = plate.x, py = plate.y;
     const snap = this._captureSnapshot('Resize Image'); let resized = false;
@@ -705,26 +774,44 @@ class QuoraMinimalStudio {
   }
 
   _syncPlateBoxGeometry(plate) {
-    if (!plate || !this.stageLayer) return false;
-    const box = this.stageLayer.querySelector(`.qms-plate[data-plate-id="${plate.id}"]`); if (!box) return false;
-    box.style.left = `${plate.x}px`; box.style.top = `${plate.y}px`; box.style.width = `${plate.width}px`; box.style.height = `${plate.height}px`;
-    const grips = box.querySelectorAll('.qms-grip');
-    if (grips.length === 4) { const half = Math.max(8, 11 / (this.zoom || 1.0)) / 2; [[-half, -half], [plate.width - half, -half], [plate.width - half, plate.height - half], [-half, plate.height - half]].forEach((c, i) => { grips[i].style.left = `${c[0]}px`; grips[i].style.top = `${c[1]}px`; }); }
-    const headerPill = this.floatingHeaderHost?.querySelector('.qms-plate-header');
-    if (headerPill) this._positionFloatingHeader(plate, headerPill);
-    return true;
-  }
-
+      if (!plate || !this.stageLayer) return false;
+      const box = this.stageLayer.querySelector(`.qms-plate[data-plate-id="${plate.id}"]`); if (!box) return false;
+      box.style.left = `${plate.x}px`; box.style.top = `${plate.y}px`; box.style.width = `${plate.width}px`; box.style.height = `${plate.height}px`;
+      if (this.controlsLayer && plate.id === this.selectedId) {
+        const outline = this.controlsLayer.querySelector('.qms-sel-plate-outline');
+        if (outline) {
+          outline.setAttribute('x', plate.x); outline.setAttribute('y', plate.y);
+          outline.setAttribute('width', plate.width); outline.setAttribute('height', plate.height);
+        }
+        const inv = 1 / (this.zoom || 1.0), gSize = Math.max(8, 11 * inv), half = gSize / 2;
+        const pts = {
+          nw: [plate.x, plate.y],
+          ne: [plate.x + plate.width, plate.y],
+          se: [plate.x + plate.width, plate.y + plate.height],
+          sw: [plate.x, plate.y + plate.height]
+        };
+        this.controlsLayer.querySelectorAll('.qms-sel-plate-grip-hit').forEach(el => {
+          const pt = pts[el.getAttribute('data-corner')];
+          if (pt) { el.setAttribute('x', pt[0] - 10 * inv); el.setAttribute('y', pt[1] - 10 * inv); }
+        });
+        this.controlsLayer.querySelectorAll('.qms-sel-plate-grip').forEach(el => {
+          const pt = pts[el.getAttribute('data-corner')];
+          if (pt) { el.setAttribute('x', pt[0] - half); el.setAttribute('y', pt[1] - half); }
+        });
+      }
+      const headerPill = this.floatingHeaderHost?.querySelector('.qms-plate-header');
+      if (headerPill) this._positionFloatingHeader(plate, headerPill);
+      return true;
+    }
   _applyTransform() {
-    this.zoomScaffold.style.transform = `translate3d(${Math.round(this.panX)}px, ${Math.round(this.panY)}px, 0) scale(${this.zoom})`;
-    if (this.zoomBtn) this.zoomBtn.textContent = `${Math.round(this.zoom * 100)}%`;
-    if (Math.abs((this._lastRenderedZoom || 1.0) - this.zoom) > 1e-4) { this._lastRenderedZoom = this.zoom; this._renderAll(); return; }
-    const selPlate = this.getSelectedPlate(), headerPill = this.floatingHeaderHost?.querySelector('.qms-plate-header');
-    if (selPlate && headerPill) this._positionFloatingHeader(selPlate, headerPill);
-    else if (this.exportRect && !selPlate) this._renderAll();
-    this.matting.renderPickGuidanceHud();
-  }
-
+      this.zoomScaffold.style.transform = `translate3d(${Math.round(this.panX)}px, ${Math.round(this.panY)}px, 0) scale(${this.zoom})`;
+      if (this.zoomBtn) this.zoomBtn.textContent = `${Math.round(this.zoom * 100)}%`;
+      if (Math.abs((this._lastRenderedZoom || 1.0) - this.zoom) > 1e-4) { this._lastRenderedZoom = this.zoom; this._renderAll(); return; }
+      const selPlate = this.getSelectedPlate(), headerPill = this.floatingHeaderHost?.querySelector('.qms-plate-header');
+      if (selPlate && headerPill) this._positionFloatingHeader(selPlate, headerPill);
+      else if (this.selectedAnnId || (this.layersExport.getActiveExportRect() && !selPlate)) this._renderAll();
+      this.matting.renderPickGuidanceHud();
+    }
   _vpToStage(ev) { const r = this.viewport.getBoundingClientRect(); return [(ev.clientX - r.left - this.panX) / this.zoom, (ev.clientY - r.top - this.panY) / this.zoom]; }
   _isInsidePlate(plate, pt) { return Boolean(plate && pt && pt[0] >= plate.x && pt[0] <= plate.x + plate.width && pt[1] >= plate.y && pt[1] <= plate.y + plate.height); }
 
@@ -820,12 +907,13 @@ class QuoraMinimalStudio {
   }
 
   _selectHit(hit, prefix = '') {
-    if (!hit) return;
-    if (hit.kind === 'plate') { this.selectedId = hit.id; this.selectedAnnId = null; this.showToast(`${prefix}🖼️ Image #${this.zOrder.findIndex(z => z.kind === 'plate' && z.id === hit.id) + 1} (${hit.item.width}×${hit.item.height})`); }
-    else { this.selectedAnnId = hit.id; this.selectedId = null; this.showToast(`${prefix}${hit.item.type === 'text_badge' ? `💬 "${(hit.item.text || '').slice(0, 14)}"` : (hit.item.isClosed ? '○ Highlight Ring' : '➔ Curve')}`); }
-    this._renderAll();
-  }
-
+      if (!hit) return;
+      if (prefix) this._lastCycleAt = Date.now();
+      this._armedNoteCurveId = null;
+      if (hit.kind === 'plate') { this.selectedId = hit.id; this.selectedAnnId = null; this.showToast(`${prefix}🖼️ Image #${this.zOrder.findIndex(z => z.kind === 'plate' && z.id === hit.id) + 1} (${hit.item.width}×${hit.item.height})`); }
+      else { this.selectedAnnId = hit.id; this.selectedId = null; this.showToast(`${prefix}${hit.item.type === 'text_badge' ? `💬 "${(hit.item.text || '').slice(0, 14)}"` : (hit.item.isClosed ? '○ Highlight Ring' : '➔ Curve')}`); }
+      this._renderAll();
+    }
   _clearHoverIndicator() { this._hoverKey = null; if (this.hoverLayer) this.hoverLayer.innerHTML = ''; }
 
   _updateHoverIndicator(pt) {
@@ -849,72 +937,77 @@ class QuoraMinimalStudio {
   }
 
   _bindInteractions() {
-    this._initKeyRouter();
-    const clearDropHi = () => this.stageLayer.querySelectorAll('.qms-plate.drop-hover').forEach(el => el.classList.remove('drop-hover'));
-    this.viewport.addEventListener('mousedown', (e) => this._onViewportMouseDown(e));
-    this.viewport.addEventListener('mousemove', (e) => this._onViewportMouseMove(e));
-    this.viewport.addEventListener('wheel', (e) => this._onViewportWheel(e), { passive: false });
-    this.viewport.addEventListener('drop', (e) => this._onViewportDrop(e));
-    this.viewport.addEventListener('mouseleave', () => { this.matting.hideBrushReticle(); this.matting.hideColorLoupe(); this._clearHoverIndicator(); });
-    this.viewport.addEventListener('dblclick', (e) => {
-      if (this.activeTool !== 'select' || e.target.closest('.qms-plate-header, .qms-popover, .qms-draw-bar, .qms-inline-editor, .qms-layers-dock')) return;
-      const hits = this._findHitsAtPoint(this._vpToStage(e)), annHit = hits.find(h => h.kind === 'ann');
-      if (annHit) { const ann = annHit.item; this.vector.openInlineTextEditor(ann, ann.type === 'curve' ? this.vector.getCurveTextAnchorInfo(ann).anchorPt : [ann.x, ann.y], null); return; }
-      const plateHit = hits.find(h => h.kind === 'plate' && h.opaque);
-      if (plateHit) { this.selectedId = plateHit.id; this.selectedAnnId = null; this.matting.handleRecolorPickClick(plateHit.item, e, null); }
-    });
-    this.viewport.addEventListener('contextmenu', (e) => {
-      if (this._brushPlateId && e.ctrlKey) { e.preventDefault(); e.stopPropagation(); return; }
-      if (this.activeTool !== 'select' || e.target.closest('.qms-plate-header, .qms-popover, .qms-draw-bar, .qms-inline-editor, .qms-layers-dock')) return;
-      e.preventDefault(); e.stopPropagation(); this.layersExport.openPointContextMenu(this._vpToStage(e), e);
-    });
-    this.viewport.addEventListener('dragover', (e) => { if (e.target.closest('.qms-drop-target-btn')) return; e.preventDefault(); this.viewport.classList.add('qms-drag-over'); clearDropHi(); const hitPlate = this._hitTestPlate(this._vpToStage(e)); if (hitPlate) this.stageLayer.querySelector(`.qms-plate[data-plate-id="${hitPlate.id}"]`)?.classList.add('drop-hover'); });
-    this.viewport.addEventListener('dragleave', (e) => { if (!this.viewport.contains(e.relatedTarget)) { this.viewport.classList.remove('qms-drag-over'); clearDropHi(); } });
+      this._initKeyRouter();
+      const clearDropHi = () => this.stageLayer.querySelectorAll('.qms-plate.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+      this.viewport.addEventListener('mousedown', (e) => this._onViewportMouseDown(e));
+      this.viewport.addEventListener('mousemove', (e) => this._onViewportMouseMove(e));
+      this.viewport.addEventListener('wheel', (e) => this._onViewportWheel(e), { passive: false });
+      this.viewport.addEventListener('drop', (e) => this._onViewportDrop(e));
+      this.viewport.addEventListener('mouseleave', () => { this.matting.hideBrushReticle(); this.matting.hideColorLoupe(); this._clearHoverIndicator(); });
+      this.viewport.addEventListener('dblclick', (e) => {
+        if (this.activeTool !== 'select' || e.target.closest('.qms-plate-header, .qms-ghost-note-pill, .qms-popover, .qms-draw-bar, .qms-inline-editor, .qms-layers-dock, .qms-export-overlay, .qms-grip')) return;
+        if (this._lastCycleAt && (Date.now() - this._lastCycleAt < 700)) return;
+        const pt = this._vpToStage(e);
+        const hits = this._findHitsAtPoint(pt);
+        const realHits = hits.filter(h => h.kind === 'ann' || h.opaque);
+        const annHit = realHits.find(h => h.kind === 'ann');
+        if (annHit) { const ann = annHit.item; this.vector.openInlineTextEditor(ann, ann.type === 'curve' ? this.vector.getCurveTextAnchorInfo(ann).anchorPt : [ann.x, ann.y], null); return; }
+        if (realHits.length > 1) return;
+        const plateHit = realHits.find(h => h.kind === 'plate');
+        if (plateHit) { this.selectedId = plateHit.id; this.selectedAnnId = null; this.matting.handleRecolorPickClick(plateHit.item, e, null); return; }
+        this.vector.openInlineTextEditor(null, pt, 'left');
+      });
+      this.viewport.addEventListener('contextmenu', (e) => {
+        if (this._brushPlateId && e.ctrlKey) { e.preventDefault(); e.stopPropagation(); return; }
+        if (this.activeTool !== 'select' || e.target.closest('.qms-plate-header, .qms-ghost-note-pill, .qms-popover, .qms-draw-bar, .qms-inline-editor, .qms-layers-dock')) return;
+        e.preventDefault(); e.stopPropagation(); this.layersExport.openPointContextMenu(this._vpToStage(e), e);
+      });
+      this.viewport.addEventListener('dragover', (e) => { if (e.target.closest('.qms-drop-target-btn')) return; e.preventDefault(); this.viewport.classList.add('qms-drag-over'); clearDropHi(); const hitPlate = this._hitTestPlate(this._vpToStage(e)); if (hitPlate) this.stageLayer.querySelector(`.qms-plate[data-plate-id="${hitPlate.id}"]`)?.classList.add('drop-hover'); });
+      this.viewport.addEventListener('dragleave', (e) => { if (!this.viewport.contains(e.relatedTarget)) { this.viewport.classList.remove('qms-drag-over'); clearDropHi(); } });
 
-    const onPaste = (e) => { if (!this.rootEl?.isConnected || e.target?.closest?.('input, textarea, [contenteditable="true"]')) return; for (const item of (e.clipboardData?.items || [])) { if (item.type.startsWith('image/')) { const file = item.getAsFile(); if (file) { e.preventDefault(); this._loadFileAsPlate(file); return; } } } };
-    const onSpaceMod = (e, isDown) => {
-      if (this._brushPlateId && ['Control', 'Meta', 'Alt'].includes(e.key) && this._lastMouseEvt) this.matting.updateBrushReticle({ clientX: this._lastMouseEvt.clientX, clientY: this._lastMouseEvt.clientY, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
-      if (e.code === 'Space' && !e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) { this._isSpaceDown = isDown; this.viewport.style.cursor = isDown ? 'grab' : (this.activeTool === 'draw' ? 'crosshair' : (this.activeTool === 'text' ? 'text' : '')); }
-    };
-    const onKD = (e) => onSpaceMod(e, true), onKU = (e) => onSpaceMod(e, false), onBlur = () => { this._isSpaceDown = false; if (this._xrayActive) this.layersExport.applyXrayPeek(false); };
-    window.addEventListener('paste', onPaste); window.addEventListener('keydown', onKD); window.addEventListener('keyup', onKU); window.addEventListener('blur', onBlur);
+      const onPaste = (e) => { if (!this.rootEl?.isConnected || e.target?.closest?.('input, textarea, [contenteditable="true"]')) return; for (const item of (e.clipboardData?.items || [])) { if (item.type.startsWith('image/')) { const file = item.getAsFile(); if (file) { e.preventDefault(); this._loadFileAsPlate(file); return; } } } };
+      const onSpaceMod = (e, isDown) => {
+        if (this._brushPlateId && ['Control', 'Meta', 'Alt'].includes(e.key) && this._lastMouseEvt) this.matting.updateBrushReticle({ clientX: this._lastMouseEvt.clientX, clientY: this._lastMouseEvt.clientY, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey });
+        if (e.code === 'Space' && !e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) { this._isSpaceDown = isDown; this.viewport.style.cursor = isDown ? 'grab' : (this.activeTool === 'draw' ? 'crosshair' : (this.activeTool === 'text' ? 'text' : '')); }
+      };
+      const onKD = (e) => onSpaceMod(e, true), onKU = (e) => onSpaceMod(e, false), onBlur = () => { this._isSpaceDown = false; if (this._xrayActive) this.layersExport.applyXrayPeek(false); };
+      window.addEventListener('paste', onPaste); window.addEventListener('keydown', onKD); window.addEventListener('keyup', onKU); window.addEventListener('blur', onBlur);
 
-    if (typeof ResizeObserver !== 'undefined') { this._resizeObs = new ResizeObserver(() => { this._renderFloatingHeader(); this.matting.renderPickGuidanceHud(); if (this.previewBg === 'alpha') this._updateBackdropRender(); }); this._resizeObs.observe(this.viewport); }
-    this._unsubEvents.push(() => { window.removeEventListener('paste', onPaste); window.removeEventListener('keydown', onKD); window.removeEventListener('keyup', onKU); window.removeEventListener('blur', onBlur); this.keyRouter?.destroy(); this._resizeObs?.disconnect(); });
-  }
-
+      if (typeof ResizeObserver !== 'undefined') { this._resizeObs = new ResizeObserver(() => { this._renderFloatingHeader(); this.matting.renderPickGuidanceHud(); if (this.previewBg === 'alpha') this._updateBackdropRender(); }); this._resizeObs.observe(this.viewport); }
+      this._unsubEvents.push(() => { window.removeEventListener('paste', onPaste); window.removeEventListener('keydown', onKD); window.removeEventListener('keyup', onKU); window.removeEventListener('blur', onBlur); this.keyRouter?.destroy(); this._resizeObs?.disconnect(); });
+    }
   _onViewportMouseDown(e) {
-    if (e.target.closest('.qms-plate-header, .qms-popover, .qms-empty-card, .qms-drop-choice-card, .qms-pick-hud, .qms-draw-bar, .qms-inline-editor, .qms-crop-overlay, .qms-grip, .qms-layers-dock, .qms-depth-fan, .qms-keep-forward-chip, #qms-cmd-palette, #qms-knot-menu, .smart-picker-surface')) return;
-    if (this._commitActiveTextEditor) this._commitActiveTextEditor();
-    this._clearHoverIndicator();
-    const stagePt = this._vpToStage(e); this._lastStagePt = stagePt;
-    if (e.button === 0 && !this._isSpaceDown) {
-      if (this._pickMode && this._pickPlateId) {
-        const pickPlate = this.plates.find(p => p.id === this._pickPlateId);
-        if (this._isInsidePlate(pickPlate, stagePt)) {
-          if (this._pickMode === 'remove') this.matting.handleRemovePickClick(pickPlate, e);
-          else if (this._pickMode === 'recolor') this.matting.handleRecolorPickClick(pickPlate, e);
-          else if (this._pickMode === 'mask') this.matting.handleMaskPickClick(pickPlate, e);
-          return;
+      if (e.target.closest('.qms-plate-header, .qms-ghost-note-pill, .qms-popover, .qms-empty-card, .qms-drop-choice-card, .qms-pick-hud, .qms-draw-bar, .qms-inline-editor, .qms-crop-overlay, .qms-grip, .qms-export-overlay, .qms-layers-dock, .qms-depth-fan, .qms-keep-forward-chip, #qms-cmd-palette, #qms-knot-menu, .smart-picker-surface')) return;
+      if (this._commitActiveTextEditor) this._commitActiveTextEditor();
+      this._armedNoteCurveId = null;
+      this._clearHoverIndicator();
+      const stagePt = this._vpToStage(e); this._lastStagePt = stagePt;
+      if (e.button === 0 && !this._isSpaceDown) {
+        if (this._pickMode && this._pickPlateId) {
+          const pickPlate = this.plates.find(p => p.id === this._pickPlateId);
+          if (this._isInsidePlate(pickPlate, stagePt)) {
+            if (this._pickMode === 'remove') this.matting.handleRemovePickClick(pickPlate, e);
+            else if (this._pickMode === 'recolor') this.matting.handleRecolorPickClick(pickPlate, e);
+            else if (this._pickMode === 'mask') this.matting.handleMaskPickClick(pickPlate, e);
+            return;
+          }
         }
+        if (this._brushPlateId) { const bP = this.plates.find(p => p.id === this._brushPlateId); if (this._isInsidePlate(bP, stagePt)) { this.keyRouter?.markHoldUsed(); this.matting.startBrushStroke(bP, e); return; } }
       }
-      if (this._brushPlateId) { const bP = this.plates.find(p => p.id === this._brushPlateId); if (this._isInsidePlate(bP, stagePt)) { this.keyRouter?.markHoldUsed(); this.matting.startBrushStroke(bP, e); return; } }
+      if (!this._isExportDialogOpen) this._closePopover();
+      if (e.button === 0 && !this._isSpaceDown) {
+        if (this._isDrawingExportCrop) { this.layersExport.startExportCropDraw(e); return; }
+        if (this.activeTool === 'draw') { this.vector.startDrawstringStroke(e); return; }
+        if (this.activeTool === 'text') { this.vector.openInlineTextEditor(null, stagePt, 'left'); return; }
+        if (this.activeTool === 'select' && this._handleSelectPointerDown(e, stagePt)) return;
+      }
+      if (e.button === 1 || e.button === 0) {
+        const sx = e.clientX, sy = e.clientY, ipx = this.panX, ipy = this.panY; this.viewport.style.cursor = 'grabbing';
+        const onMove = (ev) => { this.panX = Math.round(ipx + ev.clientX - sx); this.panY = Math.round(ipy + ev.clientY - sy); this._applyTransform(); };
+        const onUp = () => { this.viewport.style.cursor = this._isSpaceDown ? 'grab' : (this.activeTool === 'draw' ? 'crosshair' : (this.activeTool === 'text' ? 'text' : '')); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+        window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+      }
     }
-    this._closePopover();
-    if (e.button === 0 && !this._isSpaceDown) {
-      if (this._isDrawingExportCrop) { this.layersExport.startExportCropDraw(e); return; }
-      if (this.activeTool === 'draw') { this.vector.startDrawstringStroke(e); return; }
-      if (this.activeTool === 'text') { this.vector.openInlineTextEditor(null, stagePt, 'left'); return; }
-      if (this.activeTool === 'select' && this._handleSelectPointerDown(e, stagePt)) return;
-    }
-    if (e.button === 1 || e.button === 0) {
-      const sx = e.clientX, sy = e.clientY, ipx = this.panX, ipy = this.panY; this.viewport.style.cursor = 'grabbing';
-      const onMove = (ev) => { this.panX = Math.round(ipx + ev.clientX - sx); this.panY = Math.round(ipy + ev.clientY - sy); this._applyTransform(); };
-      const onUp = () => { this.viewport.style.cursor = this._isSpaceDown ? 'grab' : (this.activeTool === 'draw' ? 'crosshair' : (this.activeTool === 'text' ? 'text' : '')); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    }
-  }
-
   _onViewportMouseMove(e) {
     const pt = this._vpToStage(e); this._lastStagePt = pt; const insideSelPlate = this._isInsidePlate(this.getSelectedPlate(), pt);
     if (this._xrayActive) this.layersExport.applyXrayPeek(true);
@@ -1034,21 +1127,21 @@ class QuoraMinimalStudio {
   }
 
   _openTopMoreMenu(anchorBtn) {
-    if (this._activePopover?.classList.contains('qms-more-menu')) { this._closePopover(); return; }
-    this._closePopover();
-    const p = this.prefs, scales = [1, 2, 3], pop = makeElement('div', { className: 'qms-popover qms-more-menu', style: { width: '246px' }, onmousedown: (e) => e.stopPropagation() });
-    const addRow = (lbl, col, fn) => pop.appendChild(makeElement('button', { className: 'qms-btn', style: { width: '100%', justifyContent: 'space-between', color: col || '#e2e8f0' }, onclick: () => { this._closePopover(); fn(); } }, lbl));
-    pop.appendChild(makeElement('div', { className: 'qms-pop-title' }, 'Studio & Workspace'));
-    addRow(this._isDrawingExportCrop ? '📐 Cancel Export Crop' : '📐 Set Export Crop Area', '#ffd700', () => this.layersExport.toggleExportCropMode());
-    addRow(`🖼️ Export Scale: ${p.exportScale || 2}x PNG`, '#00f2fe', () => { p.exportScale = scales[(scales.indexOf(p.exportScale || 2) + 1) % scales.length]; this._saveStudioPrefs(); this.showToast(`Export Resolution: ${p.exportScale}x PNG`); });
-    addRow(`🌑 Plate Shadows: ${p.showPlateShadow ? 'ON' : 'OFF'}`, '#cbd5e1', () => { p.showPlateShadow = !p.showPlateShadow; this._saveStudioPrefs(); this._renderAll(); });
-    addRow('📑 Layers Rail [Shift+L]', '#00e676', () => this.layersExport.openLayersPopover());
-    addRow('⌘ Command Bar [/]', '#00f2fe', () => this._openCommandPalette());
-    addRow('🧩 Spot-the-Difference', '#38bdf8', () => this._openSpotDiff());
-    addRow('📖 Living Docs & Plan', '#c084fc', () => { if (globalThis._quoraToysAppInstance?.openDocsView) globalThis._quoraToysAppInstance.openDocsView('studio'); else window.open('documentation.html', '_blank'); });
-    this._positionAndBindPopover(pop, anchorBtn);
-  }
-
+      if (this._activePopover?.classList.contains('qms-more-menu')) { this._closePopover(); return; }
+      this._closePopover();
+      const p = this.prefs, scales = [1, 2, 3], pop = makeElement('div', { className: 'qms-popover qms-more-menu', style: { width: '246px' }, onmousedown: (e) => e.stopPropagation() });
+      const addRow = (lbl, col, fn) => pop.appendChild(makeElement('button', { className: 'qms-btn', style: { width: '100%', justifyContent: 'space-between', color: col || '#e2e8f0' }, onclick: () => { this._closePopover(); fn(); } }, lbl));
+      pop.appendChild(makeElement('div', { className: 'qms-pop-title' }, 'Studio & Workspace'));
+      addRow(this._isDrawingExportCrop ? '📐 Cancel Export Crop' : '📐 Draw Export Crop Box', '#ffd700', () => this.layersExport.toggleExportCropMode());
+      addRow('📋 Quick Copy PNG [Ctrl+C]', '#00e676', () => this.layersExport.copyCompositeToClipboard());
+      addRow(`🖼️ Export Scale: ${p.exportScale || 2}x PNG`, '#00f2fe', () => { p.exportScale = scales[(scales.indexOf(p.exportScale || 2) + 1) % scales.length]; this._saveStudioPrefs(); this.showToast(`Export Resolution: ${p.exportScale}x PNG`); });
+      addRow(`🌑 Plate Shadows: ${p.showPlateShadow ? 'ON' : 'OFF'}`, '#cbd5e1', () => { p.showPlateShadow = !p.showPlateShadow; this._saveStudioPrefs(); this._renderAll(); });
+      addRow('📑 Layers Rail [Shift+L]', '#00e676', () => this.layersExport.openLayersPopover());
+      addRow('⌘ Command Bar [/]', '#00f2fe', () => this._openCommandPalette());
+      addRow('🧩 Spot-the-Difference', '#38bdf8', () => this._openSpotDiff());
+      addRow('📖 Living Docs & Plan', '#c084fc', () => { if (globalThis._quoraToysAppInstance?.openDocsView) globalThis._quoraToysAppInstance.openDocsView('studio'); else window.open('documentation.html', '_blank'); });
+      this._positionAndBindPopover(pop, anchorBtn);
+    }
   _openSpotDiff() {
     if (typeof QuoraToys === 'undefined') { this.showToast('⚠️ Spot-the-Difference module not loaded'); return; }
     document.getElementById('qms-spotdiff-modal')?.remove(); document.getElementById('qms-spotdiff-close-btn')?.remove();
@@ -1087,15 +1180,20 @@ class QuoraMinimalStudio {
   }
 
   _unwindMode() {
-    document.getElementById('qms-knot-menu')?.remove(); document.getElementById('qms-cmd-palette')?.remove();
-    if (this._xrayActive) this.layersExport.applyXrayPeek(false);
-    if (this._activePlateCropCleanup) { this._activePlateCropCleanup(); return; }
-    if (this._isDrawingExportCrop) { this.layersExport.toggleExportCropMode(false); return; }
-    if (this._activePopover || this._brushPlateId || this._huePickPlateId || this._pickMode) { this._closePopover(); return; }
-    if (this.activeTool !== 'select') { this._setTool('select'); return; }
-    if (this.selectedId || this.selectedAnnId) { this.selectedId = null; this.selectedAnnId = null; this._renderAll(); }
-  }
-
+      document.getElementById('qms-knot-menu')?.remove(); document.getElementById('qms-cmd-palette')?.remove();
+      if (this._xrayActive) this.layersExport.applyXrayPeek(false);
+      if (this._activePlateCropCleanup) { this._activePlateCropCleanup(); return; }
+      if (this._isDrawingExportCrop) { this.layersExport.toggleExportCropMode(false); return; }
+      if (this._activePopover || this._brushPlateId || this._huePickPlateId || this._pickMode || this._isExportDialogOpen) { this._closePopover(); return; }
+      if (this._armedNoteCurveId) {
+        this._armedNoteCurveId = null;
+        this._renderFloatingHeader();
+        this.showToast('Curve commands ready (A: arrow, L: loop, X: flip, K: cusp, T: text)');
+        return;
+      }
+      if (this.activeTool !== 'select') { this._setTool('select'); return; }
+      if (this.selectedId || this.selectedAnnId) { this.selectedId = null; this.selectedAnnId = null; this._renderAll(); }
+    }
   _openCommandPalette() {
     const existing = document.getElementById('qms-cmd-palette'); if (existing) { existing.remove(); return; }
     if (!this.keyRouter || !this.viewport) return;
@@ -1116,74 +1214,74 @@ class QuoraMinimalStudio {
   }
 
   _initKeyRouter() {
-    if (this.keyRouter) this.keyRouter.destroy();
-    if (typeof StudioKeyRouter === 'undefined') return null;
-    const hasCurve = (s) => s._getSelectedAnnotation()?.type === 'curve', hasCurveSel = (s) => hasCurve(s) && s._getSelectedAnnotation().vertices?.length > 0;
-    const isBrushing = (s) => Boolean(s._brushPlateId), isDrawing = (s) => hasCurve(s) || (s.activeTool === 'draw' && (s.prefs.drawTarget || 'annotate') === 'annotate');
+      if (this.keyRouter) this.keyRouter.destroy();
+      if (typeof StudioKeyRouter === 'undefined') return null;
+      const hasCurve = (s) => s._getSelectedAnnotation()?.type === 'curve', hasCurveSel = (s) => hasCurve(s) && s._getSelectedAnnotation().vertices?.length > 0;
+      const isBrushing = (s) => Boolean(s._brushPlateId), isDrawing = (s) => hasCurve(s) || (s.activeTool === 'draw' && (s.prefs.drawTarget || 'annotate') === 'annotate');
 
-    const r = new StudioKeyRouter({ studio: this, holdThresholdMs: 200 });
-    r.register({ id: 'tool.select', label: 'Pointer (Default)', category: 'tools', key: 'v', run: (s) => s._setTool('select') })
-     .register({ id: 'tool.draw', label: 'Draw Curve', category: 'tools', key: 'd', holdVerb: true, onBorrow: (s) => s._armVerb('draw', { borrowed: true }), onLatch: (s) => s._armVerb('draw', { borrowed: false }), onRelease: (s) => { if (s._borrowedReturnTool && s._borrowedReturnTool !== 'draw') s._setTool(s._borrowedReturnTool); s._borrowedReturnTool = null; } })
-     .register({ id: 'tool.brush', label: 'Soft Brush', category: 'tools', key: 'b', holdVerb: true, onBorrow: (s) => s._armVerb('brush', { borrowed: true }), onLatch: (s) => s._armVerb('brush', { borrowed: false }), onRelease: (s) => { if (s._borrowedVerb === 'brush') { s._borrowedVerb = null; s._closePopover(); } } })
-     .register({ id: 'tool.text', label: 'Text Callout', category: 'tools', key: 't', run: (s) => { const cv = s._getSelectedAnnotation(); if (cv?.type === 'curve') s.vector.openInlineTextEditor(cv, s.vector.getCurveTextAnchorInfo(cv).anchorPt, null); else s._setTool('text'); } })
-     .register({ id: 'verb.remove', label: 'Remove Background / Color', category: 'verbs', key: 'r', run: (s) => { const p = s.getSelectedPlate() || s.plates[0]; if (p) { s.selectPlate(p); s.matting.handleRemoveButtonClick(p); } } })
-     .register({ id: 'verb.color', label: 'Color / Recolor', category: 'verbs', key: 'c', run: (s) => {
-       const ann = s._getSelectedAnnotation();
-       if (ann && typeof ColorPicker !== 'undefined') {
-         if (!s._colorPicker) s._colorPicker = new ColorPicker();
-         const anchor = s.drawInspectorBar?.querySelector('.qms-btn') || s.viewport, snap = s._captureSnapshot('Change Color'); let committed = false;
-         s._colorPicker.openSmartPicker(anchor, ann.color || s.prefs.currentColor, (col) => { if (!committed) { committed = true; s._commitSnapshot(snap); } s.prefs.currentColor = col; s._saveStudioPrefs(); ann.color = col; s._renderAll(); });
-       } else { const p = s.getSelectedPlate() || s.plates[0]; if (p) { s.selectPlate(p); s.matting.handleRecolorButtonClick(p, s.drawInspectorBar); } }
-     } })
-     .register({ id: 'verb.magicEye', label: 'Magic Eye Stereogram', category: 'verbs', key: 'm', run: (s) => s._armVerb('magicEye') })
-     .register({ id: 'verb.crop', label: 'Crop Image / Export Frame', category: 'verbs', key: 'e', run: (s) => { const p = s.getSelectedPlate(); if (p) s._startPlateCrop(p); else s.layersExport.toggleExportCropMode(); } })
-     .register({ id: 'view.xray', label: 'X-Ray Peek Through Top Layer', category: 'view', key: 'g', holdVerb: true, onBorrow: (s) => s.layersExport.applyXrayPeek(true), onLatch: (s) => s.layersExport.applyXrayPeek(!s._xrayActive), onRelease: (s) => s.layersExport.applyXrayPeek(false) })
-     .register({ id: 'view.edge', label: 'Cycle Edge Inspection View', category: 'view', key: '\\', run: (s) => s.matting.cycleEdgeView() })
-     .register({ id: 'view.layers', label: 'Toggle Layers Rail', category: 'view', key: 'shift+l', run: (s) => s.layersExport.openLayersPopover() })
-     .register({ id: 'view.palette', label: 'Open Command Bar', category: 'view', keys: ['/', 'mod+k'], run: (s) => s._openCommandPalette() })
-     .register({ id: 'edit.undo', label: 'Undo', category: 'edit', key: 'mod+z', run: (s) => s.undo() })
-     .register({ id: 'edit.redo', label: 'Redo', category: 'edit', keys: ['mod+shift+z', 'mod+y'], run: (s) => s.redo() })
-     .register({ id: 'edit.copy', label: 'Copy Composite PNG', category: 'edit', key: 'mod+c', run: (s) => s.layersExport.copyCompositeToClipboard() })
-     .register({ id: 'edit.clone', label: 'Clone Selected Image', category: 'edit', key: 'mod+d', run: (s) => { const p = s.getSelectedPlate(); if (p) s._clonePlate(p); } })
-     .register({ id: 'edit.delete', label: 'Delete Selected', category: 'edit', keys: ['delete', 'backspace'], run: (s) => { if (s.selectedAnnId) s.vector.deleteSelectedAnnotation(); else if (s.selectedId) s._deleteSelectedPlate(); } })
-     .register({ id: 'mode.unwind', label: 'Unwind Mode / Deselect', category: 'nav', key: 'escape', run: (s) => s._unwindMode() })
-     .register({ id: 'curve.arrow', label: 'Cycle Arrowhead', category: 'curve', key: 'a', run: (s) => {
-       const cycle = ['end', 'start', 'both', 'none'], cv = s._getSelectedAnnotation();
-       if (cv?.type === 'curve' && !cv.isClosed) {
-         s._pushHistory('Cycle Arrow'); let cur = cv.arrowEnd || 'none'; if (cur === 'tip') cur = 'start'; if (cur === 'tail') cur = 'end';
-         const nxt = cycle[(cycle.indexOf(cur) + 1) % cycle.length]; cv.arrowEnd = nxt;
-         if (nxt === 'start') cv.textEnd = 'end'; else if (nxt === 'end') cv.textEnd = 'start';
-         s.prefs.arrowMode = nxt; s._saveStudioPrefs(); s._renderAll();
-       } else { const nxt = cycle[(cycle.indexOf(s.prefs.arrowMode || 'end') + 1) % cycle.length]; s.prefs.arrowMode = nxt; s._saveStudioPrefs(); s._renderContextualDrawBar(); s.showToast(`Arrow: ${nxt.toUpperCase()}`); }
-     } })
-     .register({ id: 'curve.loop', label: 'Toggle Curve Loop', category: 'curve', key: 'l', when: hasCurve, run: (s) => s.vector.toggleCurveLoop(s._getSelectedAnnotation()) })
-     .register({ id: 'curve.flip', label: 'Flip Curve Ends', category: 'curve', key: 'x', when: hasCurve, run: (s) => s.vector.flipCurveTerminals(s._getSelectedAnnotation()) })
-     .register({ id: 'curve.cusp', label: 'Toggle Knot Corner (Cusp)', category: 'curve', key: 'k', when: hasCurve, run: (s) => s.vector.toggleActiveKnotCusp(s._getSelectedAnnotation()) })
-     .register({ id: 'curve.resetKnot', label: 'Reset Active Knot', category: 'curve', key: '0', when: hasCurve, run: (s) => s.vector.resetKnotConstraints(s._getSelectedAnnotation(), s.activeKnotIdx || 0) })
-     .register({ id: 'curve.straighten', label: 'Straighten Curve', category: 'curve', key: 's', when: (s) => hasCurve(s) && s._getSelectedAnnotation().vertices?.length > 2, run: (s) => { const cv = s._getSelectedAnnotation(); s._pushHistory('Straighten'); cv.vertices = [cv.vertices[0], cv.vertices[cv.vertices.length - 1]]; cv.beziers = StudioGeometry.verticesToBeziers(cv.vertices); s.activeKnotIdx = 0; s._renderAll(); s.showToast('📏 Straightened into line'); } })
-     .register({ id: 'curve.nextKnot', label: 'Next Knot', category: 'curve', key: 'tab', when: hasCurveSel, run: (s) => { const cv = s._getSelectedAnnotation(); s.activeKnotIdx = ((s.activeKnotIdx || 0) + 1) % cv.vertices.length; s._renderAll(); s.showToast(`Knot #${s.activeKnotIdx + 1}/${cv.vertices.length}`); } })
-     .register({ id: 'curve.prevKnot', label: 'Previous Knot', category: 'curve', key: 'shift+tab', when: hasCurveSel, run: (s) => { const cv = s._getSelectedAnnotation(); s.activeKnotIdx = ((s.activeKnotIdx || 0) - 1 + cv.vertices.length) % cv.vertices.length; s._renderAll(); s.showToast(`Knot #${s.activeKnotIdx + 1}/${cv.vertices.length}`); } })
-     .register({ id: 'brush.stepDown', label: 'Decrease Brush / Stroke Size', category: 'size', key: '[', when: (s) => isBrushing(s) || isDrawing(s), run: (s) => {
-       if (isBrushing(s)) { const cur = s.prefs.brushSize || 44; s.prefs.brushSize = Math.max(1, cur - Math.max(1, Math.round(cur * 0.16))); s._saveStudioPrefs(); s.matting._brushPopoverControls?.syncSize?.(); if (s._lastMouseEvt) s.matting.updateBrushReticle(s._lastMouseEvt); s.showToast(`Brush Size: ${s.prefs.brushSize}px`); }
-       else s.vector.stepCurveWidth(-0.5);
-     } })
-     .register({ id: 'brush.stepUp', label: 'Increase Brush / Stroke Size', category: 'size', key: ']', when: (s) => isBrushing(s) || isDrawing(s), run: (s) => {
-       if (isBrushing(s)) { const cur = s.prefs.brushSize || 44; s.prefs.brushSize = Math.min(2000, cur + Math.max(1, Math.round(cur * 0.16))); s._saveStudioPrefs(); s.matting._brushPopoverControls?.syncSize?.(); if (s._lastMouseEvt) s.matting.updateBrushReticle(s._lastMouseEvt); s.showToast(`Brush Size: ${s.prefs.brushSize}px`); }
-       else s.vector.stepCurveWidth(0.5);
-     } })
-     .register({ id: 'layer.fwd', label: 'Bring Layer Forward', category: 'layer', key: 'mod+]', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 1); } })
-     .register({ id: 'layer.back', label: 'Send Layer Backward', category: 'layer', key: 'mod+[', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, -1); } })
-     .register({ id: 'layer.front', label: 'Bring Layer to Front', category: 'layer', key: 'mod+shift+]', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 'front'); } })
-     .register({ id: 'layer.toBack', label: 'Send Layer to Back', category: 'layer', key: 'mod+shift+[', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 'back'); } });
+      const r = new StudioKeyRouter({ studio: this, holdThresholdMs: 200 });
+      r.register({ id: 'tool.select', label: 'Pointer (Default)', category: 'tools', key: 'v', run: (s) => s._setTool('select') })
+       .register({ id: 'tool.draw', label: 'Draw Curve', category: 'tools', key: 'd', holdVerb: true, onBorrow: (s) => s._armVerb('draw', { borrowed: true }), onLatch: (s) => s._armVerb('draw', { borrowed: false }), onRelease: (s) => { if (s._borrowedReturnTool && s._borrowedReturnTool !== 'draw') s._setTool(s._borrowedReturnTool); s._borrowedReturnTool = null; } })
+       .register({ id: 'tool.brush', label: 'Soft Brush', category: 'tools', key: 'b', holdVerb: true, onBorrow: (s) => s._armVerb('brush', { borrowed: true }), onLatch: (s) => s._armVerb('brush', { borrowed: false }), onRelease: (s) => { if (s._borrowedVerb === 'brush') { s._borrowedVerb = null; s._closePopover(); } } })
+       .register({ id: 'tool.text', label: 'Text Callout', category: 'tools', key: 't', run: (s) => { const cv = s._getSelectedAnnotation(); if (cv?.type === 'curve') s.vector.openInlineTextEditor(cv, s.vector.getCurveTextAnchorInfo(cv).anchorPt, null); else s._setTool('text'); } })
+       .register({ id: 'verb.remove', label: 'Remove Background / Color', category: 'verbs', key: 'r', run: (s) => { const p = s.getSelectedPlate() || s.plates[0]; if (p) { s.selectPlate(p); s.matting.handleRemoveButtonClick(p); } } })
+       .register({ id: 'verb.color', label: 'Color / Recolor', category: 'verbs', key: 'c', run: (s) => {
+         const ann = s._getSelectedAnnotation();
+         if (ann && typeof ColorPicker !== 'undefined') {
+           if (!s._colorPicker) s._colorPicker = new ColorPicker();
+           const anchor = s.drawInspectorBar?.querySelector('.qms-btn') || s.viewport, snap = s._captureSnapshot('Change Color'); let committed = false;
+           s._colorPicker.openSmartPicker(anchor, ann.color || s.prefs.currentColor, (col) => { if (!committed) { committed = true; s._commitSnapshot(snap); } s.prefs.currentColor = col; s._saveStudioPrefs(); ann.color = col; s._renderAll(); });
+         } else { const p = s.getSelectedPlate() || s.plates[0]; if (p) { s.selectPlate(p); s.matting.handleRecolorButtonClick(p, s.drawInspectorBar); } }
+       } })
+       .register({ id: 'verb.magicEye', label: 'Magic Eye Stereogram', category: 'verbs', key: 'm', run: (s) => s._armVerb('magicEye') })
+       .register({ id: 'verb.crop', label: 'Crop Image / Export Frame', category: 'verbs', key: 'e', run: (s) => { const p = s.getSelectedPlate(); if (p) s._startPlateCrop(p); else s.layersExport.toggleExportCropMode(); } })
+       .register({ id: 'view.xray', label: 'X-Ray Peek Through Top Layer', category: 'view', key: 'g', holdVerb: true, onBorrow: (s) => s.layersExport.applyXrayPeek(true), onLatch: (s) => s.layersExport.applyXrayPeek(!s._xrayActive), onRelease: (s) => s.layersExport.applyXrayPeek(false) })
+       .register({ id: 'view.edge', label: 'Cycle Edge Inspection View', category: 'view', key: '\\', run: (s) => s.matting.cycleEdgeView() })
+       .register({ id: 'view.layers', label: 'Toggle Layers Rail', category: 'view', key: 'shift+l', run: (s) => s.layersExport.openLayersPopover() })
+       .register({ id: 'view.palette', label: 'Open Command Bar', category: 'view', keys: ['/', 'mod+k'], run: (s) => s._openCommandPalette() })
+       .register({ id: 'edit.undo', label: 'Undo', category: 'edit', key: 'mod+z', run: (s) => s.undo() })
+       .register({ id: 'edit.redo', label: 'Redo', category: 'edit', keys: ['mod+shift+z', 'mod+y'], run: (s) => s.redo() })
+       .register({ id: 'edit.copy', label: 'Copy Composite PNG', category: 'edit', key: 'mod+c', run: (s) => s.layersExport.copyCompositeToClipboard() })
+       .register({ id: 'edit.export', label: 'Open Export Dialog (Copy / Save)', category: 'edit', key: 'mod+s', run: (s) => s.layersExport.openExportDialog(s.exportTopBtn) })
+       .register({ id: 'edit.clone', label: 'Clone Selected Image', category: 'edit', key: 'mod+d', run: (s) => { const p = s.getSelectedPlate(); if (p) s._clonePlate(p); } })
+       .register({ id: 'edit.delete', label: 'Delete Selected', category: 'edit', keys: ['delete', 'backspace'], run: (s) => { if (s.selectedAnnId) s.vector.deleteSelectedAnnotation(); else if (s.selectedId) s._deleteSelectedPlate(); } })
+       .register({ id: 'mode.unwind', label: 'Unwind Mode / Deselect', category: 'nav', key: 'escape', run: (s) => s._unwindMode() })
+       .register({ id: 'curve.arrow', label: 'Cycle Arrowhead', category: 'curve', key: 'a', run: (s) => {
+         const cycle = ['end', 'start', 'both', 'none'], cv = s._getSelectedAnnotation();
+         if (cv?.type === 'curve' && !cv.isClosed) {
+           s._pushHistory('Cycle Arrow'); let cur = cv.arrowEnd || 'none'; if (cur === 'tip') cur = 'start'; if (cur === 'tail') cur = 'end';
+           const nxt = cycle[(cycle.indexOf(cur) + 1) % cycle.length]; cv.arrowEnd = nxt;
+           if (nxt === 'start') cv.textEnd = 'end'; else if (nxt === 'end') cv.textEnd = 'start';
+           s.prefs.arrowMode = nxt; s._saveStudioPrefs(); s._renderAll();
+         } else { const nxt = cycle[(cycle.indexOf(s.prefs.arrowMode || 'end') + 1) % cycle.length]; s.prefs.arrowMode = nxt; s._saveStudioPrefs(); s._renderContextualDrawBar(); s.showToast(`Arrow: ${nxt.toUpperCase()}`); }
+       } })
+       .register({ id: 'curve.loop', label: 'Toggle Curve Loop', category: 'curve', key: 'l', when: hasCurve, run: (s) => s.vector.toggleCurveLoop(s._getSelectedAnnotation()) })
+       .register({ id: 'curve.flip', label: 'Flip Curve Ends', category: 'curve', key: 'x', when: hasCurve, run: (s) => s.vector.flipCurveTerminals(s._getSelectedAnnotation()) })
+       .register({ id: 'curve.cusp', label: 'Toggle Knot Corner (Cusp)', category: 'curve', key: 'k', when: hasCurve, run: (s) => s.vector.toggleActiveKnotCusp(s._getSelectedAnnotation()) })
+       .register({ id: 'curve.resetKnot', label: 'Reset Active Knot', category: 'curve', key: '0', when: hasCurve, run: (s) => s.vector.resetKnotConstraints(s._getSelectedAnnotation(), s.activeKnotIdx || 0) })
+       .register({ id: 'curve.straighten', label: 'Straighten Curve', category: 'curve', key: 's', when: (s) => hasCurve(s) && s._getSelectedAnnotation().vertices?.length > 2, run: (s) => { const cv = s._getSelectedAnnotation(); s._pushHistory('Straighten'); cv.vertices = [cv.vertices[0], cv.vertices[cv.vertices.length - 1]]; cv.beziers = StudioGeometry.verticesToBeziers(cv.vertices); s.activeKnotIdx = 0; s._renderAll(); s.showToast('📏 Straightened into line'); } })
+       .register({ id: 'curve.nextKnot', label: 'Next Knot', category: 'curve', key: 'tab', when: hasCurveSel, run: (s) => { const cv = s._getSelectedAnnotation(); s.activeKnotIdx = ((s.activeKnotIdx || 0) + 1) % cv.vertices.length; s._renderAll(); s.showToast(`Knot #${s.activeKnotIdx + 1}/${cv.vertices.length}`); } })
+       .register({ id: 'curve.prevKnot', label: 'Previous Knot', category: 'curve', key: 'shift+tab', when: hasCurveSel, run: (s) => { const cv = s._getSelectedAnnotation(); s.activeKnotIdx = ((s.activeKnotIdx || 0) - 1 + cv.vertices.length) % cv.vertices.length; s._renderAll(); s.showToast(`Knot #${s.activeKnotIdx + 1}/${cv.vertices.length}`); } })
+       .register({ id: 'brush.stepDown', label: 'Decrease Brush / Stroke Size', category: 'size', key: '[', when: (s) => isBrushing(s) || isDrawing(s), run: (s) => {
+         if (isBrushing(s)) { const cur = s.prefs.brushSize || 44; s.prefs.brushSize = Math.max(1, cur - Math.max(1, Math.round(cur * 0.16))); s._saveStudioPrefs(); s.matting._brushPopoverControls?.syncSize?.(); if (s._lastMouseEvt) s.matting.updateBrushReticle(s._lastMouseEvt); s.showToast(`Brush Size: ${s.prefs.brushSize}px`); }
+         else s.vector.stepCurveWidth(-0.5);
+       } })
+       .register({ id: 'brush.stepUp', label: 'Increase Brush / Stroke Size', category: 'size', key: ']', when: (s) => isBrushing(s) || isDrawing(s), run: (s) => {
+         if (isBrushing(s)) { const cur = s.prefs.brushSize || 44; s.prefs.brushSize = Math.min(2000, cur + Math.max(1, Math.round(cur * 0.16))); s._saveStudioPrefs(); s.matting._brushPopoverControls?.syncSize?.(); if (s._lastMouseEvt) s.matting.updateBrushReticle(s._lastMouseEvt); s.showToast(`Brush Size: ${s.prefs.brushSize}px`); }
+         else s.vector.stepCurveWidth(0.5);
+       } })
+       .register({ id: 'layer.fwd', label: 'Bring Layer Forward', category: 'layer', key: 'mod+]', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 1); } })
+       .register({ id: 'layer.back', label: 'Send Layer Backward', category: 'layer', key: 'mod+[', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, -1); } })
+       .register({ id: 'layer.front', label: 'Bring Layer to Front', category: 'layer', key: 'mod+shift+]', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 'front'); } })
+       .register({ id: 'layer.toBack', label: 'Send Layer to Back', category: 'layer', key: 'mod+shift+[', run: (s) => { const id = s.selectedAnnId || s.selectedId; if (id) s.layersExport.moveElementZ(s.selectedAnnId ? 'ann' : 'plate', id, 'back'); } });
 
-    ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].forEach(arrow => {
-      const dir = arrow.slice(5);
-      const makeNudge = (step) => (s) => s._nudgeSelection(dir === 'left' ? -step : (dir === 'right' ? step : 0), dir === 'up' ? -step : (dir === 'down' ? step : 0));
-      r.register({ id: `nudge.${dir}`, label: `Nudge ${dir}`, category: 'edit', key: arrow, run: makeNudge(1) }).register({ id: `nudge.${dir}.10`, label: `Nudge ${dir} 10px`, category: 'edit', key: `shift+${arrow}`, run: makeNudge(10) });
-    });
-    r.attach(); this.keyRouter = r; return r;
-  }
-
+      ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].forEach(arrow => {
+        const dir = arrow.slice(5);
+        const makeNudge = (step) => (s) => s._nudgeSelection(dir === 'left' ? -step : (dir === 'right' ? step : 0), dir === 'up' ? -step : (dir === 'down' ? step : 0));
+        r.register({ id: `nudge.${dir}`, label: `Nudge ${dir}`, category: 'edit', key: arrow, run: makeNudge(1) }).register({ id: `nudge.${dir}.10`, label: `Nudge ${dir} 10px`, category: 'edit', key: `shift+${arrow}`, run: makeNudge(10) });
+      });
+      r.attach(); this.keyRouter = r; return r;
+    }
   _nudgeSelection(dx, dy) {
     const selPlate = this.getSelectedPlate(), selAnn = !selPlate ? this._getSelectedAnnotation() : null;
     if (!selPlate && !selAnn) return false;

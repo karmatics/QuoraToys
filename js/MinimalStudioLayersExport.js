@@ -286,49 +286,106 @@ class MinimalStudioLayersExport {
   }
 
   refreshLayersPanel() {
-    const s = this.studio;
-    if (!this.layersPanelEl?.isConnected) return;
-    const listEl = this.layersPanelEl.querySelector('.qms-layers-list');
-    if (!listEl) return;
-    this.syncZOrder();
-    listEl.innerHTML = '';
-    if (s.zOrder.length === 0) {
-      listEl.appendChild(makeElement('div', { style: { padding: '16px', textAlign: 'center', color: '#64748b', fontSize: '11.5px', fontStyle: 'italic' } }, 'Canvas is empty. Add an image or draw a curve.'));
-      return;
+      const s = this.studio;
+      if (!this.layersPanelEl?.isConnected) return;
+      const listEl = this.layersPanelEl.querySelector('.qms-layers-list');
+      if (!listEl) return;
+      this.syncZOrder();
+      listEl.innerHTML = '';
+      if (s.zOrder.length === 0) {
+        listEl.appendChild(makeElement('div', { style: { padding: '16px', textAlign: 'center', color: '#64748b', fontSize: '11.5px', fontStyle: 'italic' } }, 'Canvas is empty. Add an image or draw a curve.'));
+        return;
+      }
+
+      let dragFromZ = null;
+      const plateById = new Map(s.plates.map(p => [p.id, p])), annById = new Map((s.annotations || []).map(a => [a.id, a]));
+      for (let i = s.zOrder.length - 1; i >= 0; i--) {
+        const entry = s.zOrder[i], item = entry.kind === 'plate' ? plateById.get(entry.id) : annById.get(entry.id);
+        if (!item) continue;
+        const isSel = entry.kind === 'plate' ? s.selectedId === item.id : s.selectedAnnId === item.id;
+        const dotColor = entry.kind === 'plate' ? '#38bdf8' : (item.color || '#00e676');
+        const label = entry.kind === 'plate'
+          ? `Image (${item.width}×${item.height})${item.garbageMask ? ' 🎭' : ''}`
+          : (item.type === 'curve' ? `${item.isClosed ? '○ Ring' : '➔ Curve'}${item.text?.trim() ? ` "${item.text.trim().slice(0, 14)}"` : ''}` : (item.type === 'text_badge' ? `💬 "${(item.text || '').slice(0, 16)}"` : item.type));
+        const atTop = i >= s.zOrder.length - 1, atBot = i <= 0;
+
+        const thumb = entry.kind === 'plate'
+          ? makeElement('img', {
+              src: item.img instanceof HTMLCanvasElement ? item.img.toDataURL() : item.img.src,
+              style: { width: '24px', height: '18px', objectFit: 'contain', borderRadius: '3px', background: '#050811', border: '1px solid #1e293b', flexShrink: '0' }
+            })
+          : makeElement('span', { style: { width: '10px', height: '10px', borderRadius: '50%', background: dotColor, flexShrink: '0' } });
+
+        const row = makeElement('div', {
+          className: 'qms-layer-row',
+          draggable: 'true',
+          style: {
+            opacity: item._hidden ? '0.48' : '1',
+            background: isSel ? 'rgba(0, 242, 254, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+            border: `1px solid ${isSel ? '#00f2fe' : 'rgba(255, 255, 255, 0.08)'}`
+          },
+          onclick: () => { if (entry.kind === 'plate') { s.selectedId = entry.id; s.selectedAnnId = null; } else { s.selectedAnnId = entry.id; s.selectedId = null; } s._renderAll(); }
+        }, [
+          makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', minWidth: '0', flex: '1' } }, [
+            makeElement('span', { style: { fontSize: '11px', color: '#64748b', cursor: 'grab' }, title: 'Drag row to reorder' }, '⋮⋮'),
+            makeElement('span', { style: { fontSize: '9.5px', fontFamily: 'monospace', color: '#64748b', minWidth: '18px' } }, `#${i + 1}`),
+            thumb,
+            makeElement('span', { style: { fontSize: '11px', color: isSel ? '#ffffff' : '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, label)
+          ]),
+          makeElement('div', { style: { display: 'inline-flex', gap: '2px', flexShrink: '0' } }, [
+            makeElement('button', { className: 'qms-btn', style: { padding: '2px 5px', fontSize: '10px' }, title: 'Show/Hide', onclick: (e) => { e.stopPropagation(); s._pushHistory(item._hidden ? 'Show Layer' : 'Hide Layer'); item._hidden = !item._hidden; s._renderAll(); } }, item._hidden ? '🙈' : '👁️'),
+            makeElement('button', { className: 'qms-btn', disabled: atTop, style: { padding: '2px 5px', fontSize: '9.5px' }, title: 'Move up', onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, 1); } }, '▲'),
+            makeElement('button', { className: 'qms-btn', disabled: atBot, style: { padding: '2px 5px', fontSize: '9.5px' }, title: 'Move down', onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, -1); } }, '▼'),
+            makeElement('button', { className: 'qms-btn', style: { padding: '2px 5px', fontSize: '9.5px', color: '#ff7b72' }, title: 'Delete', onclick: (e) => { e.stopPropagation(); if (entry.kind === 'plate') { s.selectedId = entry.id; s._deleteSelectedPlate(); } else { s.selectedAnnId = entry.id; s.vector.deleteSelectedAnnotation(); } } }, '✕')
+          ])
+        ]);
+
+        row.addEventListener('dragstart', (e) => {
+          dragFromZ = i;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(i));
+          row.style.opacity = '0.5';
+        });
+        row.addEventListener('dragend', () => {
+          row.style.opacity = item._hidden ? '0.48' : '1';
+          listEl.querySelectorAll('.qms-layer-row').forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        });
+        row.addEventListener('dragover', (e) => {
+          if (dragFromZ === null || dragFromZ === i) return;
+          e.preventDefault();
+          const rect = row.getBoundingClientRect();
+          const topHalf = (e.clientY - rect.top) < rect.height / 2;
+          row.classList.toggle('drop-above', topHalf);
+          row.classList.toggle('drop-below', !topHalf);
+        });
+        row.addEventListener('dragleave', () => {
+          row.classList.remove('drop-above', 'drop-below');
+        });
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          row.classList.remove('drop-above', 'drop-below');
+          if (dragFromZ === null || dragFromZ === i) return;
+          const rect = row.getBoundingClientRect();
+          const topHalf = (e.clientY - rect.top) < rect.height / 2;
+          let targetZ = topHalf ? i + 1 : i;
+          if (dragFromZ < targetZ) targetZ--;
+          targetZ = Math.max(0, Math.min(s.zOrder.length - 1, targetZ));
+          if (targetZ === dragFromZ) return;
+          s._pushHistory('Reorder Layer');
+          const [movedEntry] = s.zOrder.splice(dragFromZ, 1);
+          s.zOrder.splice(targetZ, 0, movedEntry);
+          if (movedEntry.kind === 'ann') {
+            const movedAnn = annById.get(movedEntry.id);
+            if (movedAnn) movedAnn._tucked = s.zOrder.slice(targetZ + 1).some(z => z.kind === 'plate');
+          }
+          dragFromZ = null;
+          s._renderAll();
+          s.showToast('📑 Layer order updated');
+        });
+
+        listEl.appendChild(row);
+      }
     }
-
-    const plateById = new Map(s.plates.map(p => [p.id, p])), annById = new Map((s.annotations || []).map(a => [a.id, a]));
-    for (let i = s.zOrder.length - 1; i >= 0; i--) {
-      const entry = s.zOrder[i], item = entry.kind === 'plate' ? plateById.get(entry.id) : annById.get(entry.id);
-      if (!item) continue;
-      const isSel = entry.kind === 'plate' ? s.selectedId === item.id : s.selectedAnnId === item.id;
-      const dotColor = entry.kind === 'plate' ? '#38bdf8' : (item.color || '#00e676');
-      const label = entry.kind === 'plate'
-        ? `🖼️ Image (${item.width}×${item.height})${item.garbageMask ? ' 🎭' : ''}`
-        : (item.type === 'curve' ? `${item.isClosed ? '○ Ring' : '➔ Curve'}${item.text?.trim() ? ` "${item.text.trim().slice(0, 14)}"` : ''}` : (item.type === 'text_badge' ? `💬 "${(item.text || '').slice(0, 16)}"` : item.type));
-      const atTop = i >= s.zOrder.length - 1, atBot = i <= 0;
-
-      listEl.appendChild(makeElement('div', {
-        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', padding: '5px 7px', borderRadius: '8px', cursor: 'pointer', opacity: item._hidden ? '0.48' : '1', background: isSel ? 'rgba(0, 242, 254, 0.16)' : 'rgba(255, 255, 255, 0.03)', border: `1px solid ${isSel ? '#00f2fe' : 'rgba(255, 255, 255, 0.08)'}` },
-        onclick: () => { if (entry.kind === 'plate') { s.selectedId = entry.id; s.selectedAnnId = null; } else { s.selectedAnnId = entry.id; s.selectedId = null; } s._renderAll(); }
-      }, [
-        makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', minWidth: '0', flex: '1' } }, [
-          makeElement('span', { style: { fontSize: '9.5px', fontFamily: 'monospace', color: '#64748b', minWidth: '18px' } }, `#${i + 1}`),
-          makeElement('span', { style: { width: '8px', height: '8px', borderRadius: '50%', background: dotColor, flexShrink: '0' } }),
-          makeElement('span', { style: { fontSize: '11px', color: isSel ? '#ffffff' : '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, label)
-        ]),
-        makeElement('div', { style: { display: 'inline-flex', gap: '2px', flexShrink: '0' } }, [
-          makeElement('button', { className: 'qms-btn', style: { padding: '2px 5px', fontSize: '10px' }, onclick: (e) => { e.stopPropagation(); s._pushHistory(item._hidden ? 'Show Layer' : 'Hide Layer'); item._hidden = !item._hidden; s._renderAll(); } }, item._hidden ? '🙈' : '👁️'),
-          makeElement('button', { className: 'qms-btn', disabled: atTop, style: { padding: '2px 5px', fontSize: '9.5px' }, onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, 'front'); } }, '⤒'),
-          makeElement('button', { className: 'qms-btn', disabled: atTop, style: { padding: '2px 5px', fontSize: '9.5px' }, onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, 1); } }, '▲'),
-          makeElement('button', { className: 'qms-btn', disabled: atBot, style: { padding: '2px 5px', fontSize: '9.5px' }, onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, -1); } }, '▼'),
-          makeElement('button', { className: 'qms-btn', disabled: atBot, style: { padding: '2px 5px', fontSize: '9.5px' }, onclick: (e) => { e.stopPropagation(); this.moveElementZ(entry.kind, entry.id, 'back'); } }, '⤓'),
-          makeElement('button', { className: 'qms-btn', style: { padding: '2px 5px', fontSize: '9.5px', color: '#ff7b72' }, onclick: (e) => { e.stopPropagation(); if (entry.kind === 'plate') { s.selectedId = entry.id; s._deleteSelectedPlate(); } else { s.selectedAnnId = entry.id; s.vector.deleteSelectedAnnotation(); } } }, '✕')
-        ])
-      ]));
-    }
-  }
-
   toggleExportCropMode(forceState = null) {
     const s = this.studio;
     s._isDrawingExportCrop = forceState !== null ? Boolean(forceState) : !s._isDrawingExportCrop;
@@ -337,131 +394,205 @@ class MinimalStudioLayersExport {
   }
 
   startExportCropDraw(e) {
-    const s = this.studio, startPt = s._vpToStage(e), inv = 1 / (s.zoom || 1.0);
-    const onMove = (ev) => {
-      const pt = s._vpToStage(ev);
-      s.transientLayer.innerHTML = '';
-      s.transientLayer.appendChild(makeElement('svg:rect', { x: Math.min(startPt[0], pt[0]), y: Math.min(startPt[1], pt[1]), width: Math.abs(pt[0] - startPt[0]), height: Math.abs(pt[1] - startPt[1]), fill: 'rgba(255, 215, 0, 0.12)', stroke: '#ffd700', 'stroke-width': String(2 * inv), 'stroke-dasharray': `${6 * inv},${4 * inv}` }));
-    };
-    const onUp = (ev) => {
-      window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
-      s.transientLayer.innerHTML = '';
-      const pt = s._vpToStage(ev), w = Math.round(Math.abs(pt[0] - startPt[0])), h = Math.round(Math.abs(pt[1] - startPt[1]));
-      this.toggleExportCropMode(false);
-      if (w > 20 && h > 20) { s._pushHistory('Set Export Crop'); s.exportRect = { x: Math.round(Math.min(startPt[0], pt[0])), y: Math.round(Math.min(startPt[1], pt[1])), width: w, height: h }; s._renderAll(); s.showToast(`📐 Export Crop set: ${w}×${h}px`); }
-    };
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-  }
+      const s = this.studio, startPt = s._vpToStage(e), inv = 1 / (s.zoom || 1.0);
+      const onMove = (ev) => {
+        const pt = s._vpToStage(ev);
+        s.transientLayer.innerHTML = '';
+        s.transientLayer.appendChild(makeElement('svg:rect', { x: Math.min(startPt[0], pt[0]), y: Math.min(startPt[1], pt[1]), width: Math.abs(pt[0] - startPt[0]), height: Math.abs(pt[1] - startPt[1]), fill: 'rgba(255, 215, 0, 0.12)', stroke: '#ffd700', 'stroke-width': String(2 * inv), 'stroke-dasharray': `${6 * inv},${4 * inv}` }));
+      };
+      const onUp = (ev) => {
+        window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+        s.transientLayer.innerHTML = '';
+        const pt = s._vpToStage(ev), w = Math.round(Math.abs(pt[0] - startPt[0])), h = Math.round(Math.abs(pt[1] - startPt[1]));
+        this.toggleExportCropMode(false);
+        if (w > 20 && h > 20) {
+          s._pushHistory('Set Export Crop');
+          s.exportRect = { x: Math.round(Math.min(startPt[0], pt[0])), y: Math.round(Math.min(startPt[1], pt[1])), width: w, height: h };
+          s._exportPreviewRect = null;
+          s._renderAll();
+          this._updateExportDialogStats?.();
+          s.showToast(`📐 Export Crop set: ${w}×${h}px`);
+        }
+      };
+      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+    }
 
   renderExportCropOverlay() {
-    const s = this.studio;
-    if (!s.exportRect || !s.controlsLayer) return;
-    const r = s.exportRect, inv = 1 / (s.zoom || 1.0), big = 10000;
-    s.controlsLayer.appendChild(makeElement('svg:path', { d: `M -${big} -${big} H ${big} V ${big} H -${big} Z M ${r.x} ${r.y} V ${r.y + r.height} H ${r.x + r.width} V ${r.y} Z`, fill: 'rgba(0, 0, 0, 0.42)', 'fill-rule': 'evenodd', style: { pointerEvents: 'none' } }));
+      const s = this.studio;
+      const r = this.getActiveExportRect();
+      if (!r || !s.controlsLayer) return;
 
-    const frame = makeElement('svg:rect', { x: r.x, y: r.y, width: r.width, height: r.height, fill: 'none', stroke: '#ffd700', 'stroke-width': String(2 * inv), 'stroke-dasharray': `${7 * inv},${4 * inv}`, style: { cursor: 'move', pointerEvents: 'stroke' } });
-    frame.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return; e.stopPropagation();
-      const snap = s._captureSnapshot('Move Export Crop'), sx = e.clientX, sy = e.clientY, ox = r.x, oy = r.y; let moved = false;
-      const onMove = (ev) => { const dx = Math.round((ev.clientX - sx) / s.zoom), dy = Math.round((ev.clientY - sy) / s.zoom); if (!moved && (dx || dy)) moved = true; r.x = ox + dx; r.y = oy + dy; s._renderAll(); };
-      const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); if (moved) s._commitSnapshot(snap); };
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    });
-    s.controlsLayer.appendChild(frame);
+      const inv = 1 / (s.zoom || 1.0), big = 10000;
+      const ensureEditableRect = () => {
+        if (!s.exportRect && s._exportPreviewRect) {
+          s.exportRect = { ...s._exportPreviewRect };
+          s._exportPreviewRect = null;
+        }
+        return s.exportRect || r;
+      };
 
-    const gSize = 10 * inv, half = gSize / 2;
-    [{ id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' }, { id: 'ne', x: r.x + r.width, y: r.y, cursor: 'nesw-resize' }, { id: 'se', x: r.x + r.width, y: r.y + r.height, cursor: 'nwse-resize' }, { id: 'sw', x: r.x, y: r.y + r.height, cursor: 'nesw-resize' }].forEach(c => {
-      const grip = makeElement('svg:rect', { x: c.x - half, y: c.y - half, width: gSize, height: gSize, rx: String(2 * inv), fill: '#ffd700', stroke: '#070a13', 'stroke-width': String(1.5 * inv), style: { cursor: c.cursor, pointerEvents: 'all' } });
-      grip.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        const snap = s._captureSnapshot('Resize Export Crop'), sx = e.clientX, sy = e.clientY, stR = { ...r }; let resized = false;
+      s.controlsLayer.appendChild(makeElement('svg:path', {
+        d: `M -${big} -${big} H ${big} V ${big} H -${big} Z M ${r.x} ${r.y} V ${r.y + r.height} H ${r.x + r.width} V ${r.y} Z`,
+        fill: 'rgba(0, 0, 0, 0.45)', 'fill-rule': 'evenodd', style: { pointerEvents: 'none' }
+      }));
+
+      const frameHit = makeElement('svg:rect', {
+        className: 'qms-export-overlay',
+        x: r.x, y: r.y, width: r.width, height: r.height,
+        fill: 'none', stroke: 'transparent', 'stroke-width': String(16 * inv),
+        style: { cursor: 'move', pointerEvents: 'stroke' }
+      });
+      const frame = makeElement('svg:rect', {
+        className: 'qms-export-overlay',
+        x: r.x, y: r.y, width: r.width, height: r.height,
+        fill: 'none', stroke: '#ffd700', 'stroke-width': String(2.2 * inv),
+        'stroke-dasharray': `${8 * inv},${5 * inv}`, style: { pointerEvents: 'none' }
+      });
+
+      frameHit.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return; e.stopPropagation();
+        const snap = s._captureSnapshot('Move Export Crop'), sx = e.clientX, sy = e.clientY;
+        const targetR = ensureEditableRect();
+        const ox = targetR.x, oy = targetR.y;
+        let moved = false;
         const onMove = (ev) => {
-          const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom; if (!resized && Math.hypot(dx, dy) > 1) resized = true;
-          if (c.id.includes('e')) r.width = Math.max(40, Math.round(stR.width + dx));
-          if (c.id.includes('s')) r.height = Math.max(40, Math.round(stR.height + dy));
-          if (c.id.includes('w')) { const nw = Math.max(40, Math.round(stR.width - dx)); r.x = Math.round(stR.x + (stR.width - nw)); r.width = nw; }
-          if (c.id.includes('n')) { const nh = Math.max(40, Math.round(stR.height - dy)); r.y = Math.round(stR.y + (stR.height - nh)); r.height = nh; }
-          s._renderAll();
+          const dx = Math.round((ev.clientX - sx) / s.zoom), dy = Math.round((ev.clientY - sy) / s.zoom);
+          if (!moved && (dx || dy)) moved = true;
+          targetR.x = ox + dx; targetR.y = oy + dy;
+          s.controlsLayer.innerHTML = '';
+          this.renderExportCropOverlay();
+          this._updateExportDialogStats?.();
         };
-        const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); if (resized) s._commitSnapshot(snap); };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+          if (moved) { s._commitSnapshot(snap); s._renderAll(); }
+        };
         window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
       });
-      s.controlsLayer.appendChild(grip);
-    });
+      s.controlsLayer.append(frameHit, frame);
 
-    if (s.floatingHeaderHost && !s.selectedId) {
-      const vpW = s.viewport?.clientWidth || 800, vpH = s.viewport?.clientHeight || 500;
-      const pill = makeElement('div', { className: 'qms-plate-header', style: { borderColor: '#ffd700' }, onmousedown: (e) => e.stopPropagation() }, [
-        makeElement('span', { className: 'qms-dim-badge', style: { color: '#ffd700', fontWeight: '700' } }, `📐 Crop: ${r.width}×${r.height}`),
-        makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72' }, onclick: () => { s._pushHistory('Reset Export Crop'); s.exportRect = null; s._renderAll(); s.showToast('📐 Export crop reset to Auto'); } }, '✕ Auto')
-      ]);
-      s.floatingHeaderHost.appendChild(pill);
-      pill.style.left = `${Math.round(Math.max(10, Math.min(vpW - (pill.offsetWidth || 180) - 10, r.x * s.zoom + s.panX)))}px`;
-      pill.style.top = `${Math.round(Math.max(10, Math.min(vpH - (pill.offsetHeight || 30) - 10, r.y * s.zoom + s.panY - (pill.offsetHeight || 30) - 8)))}px`;
-    }
-  }
-
-  async buildExportCanvas() {
-    const s = this.studio;
-    this.syncZOrder();
-    const visibleOrder = s.zOrder.filter(entry => {
-      const item = entry.kind === 'plate' ? s.plates.find(p => p.id === entry.id) : (s.annotations || []).find(a => a.id === entry.id);
-      return item && !item._hidden;
-    });
-    if (visibleOrder.length === 0) return null;
-    const visiblePlates = s.plates.filter(p => !p._hidden), visibleAnns = (s.annotations || []).filter(a => !a._hidden);
-    if (!visibleAnns.length && !s.exportRect && visiblePlates.length === 1 && s.previewBg === 'alpha') {
-      const p = visiblePlates[0], nw = p.img.naturalWidth || p.img.width || p.width, nh = p.img.naturalHeight || p.img.height || p.height;
-      const c = document.createElement('canvas'); c.width = nw; c.height = nh;
-      const ctx = c.getContext('2d');
-      if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(0, 0, nw, nh); }
-      ctx.drawImage(p.img, 0, 0, nw, nh);
-      return c;
-    }
-
-    const bounds = StudioGeometry.computeExportBounds(
-      { placedImages: visiblePlates, annotations: visibleAnns, exportRect: s.exportRect || null, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
-      (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
-    );
-    const scale = s.prefs.exportScale || 2, out = document.createElement('canvas');
-    out.width = Math.round(bounds.width * scale); out.height = Math.round(bounds.height * scale);
-    const ctx = out.getContext('2d'); ctx.scale(scale, scale);
-    if (s.previewBg === 'color') { ctx.fillStyle = s.previewColor || 'rgb(15, 23, 42)'; ctx.fillRect(0, 0, bounds.width, bounds.height); }
-
-    const plateById = new Map(visiblePlates.map(p => [p.id, p])), annById = new Map(visibleAnns.map(a => [a.id, a]));
-    const drawAnnBatch = async (anns) => {
-      if (!anns.length) return;
-      const svgBand = s.vector.createVectorBandSvg(anns, 1, false);
-      svgBand.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      svgBand.setAttribute('width', String(bounds.width)); svgBand.setAttribute('height', String(bounds.height));
-      svgBand.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
-      svgBand.removeAttribute('style');
-      if (s.svgDefs) svgBand.insertBefore(s.svgDefs.cloneNode(true), svgBand.firstChild);
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgBand)], { type: 'image/svg+xml;charset=utf-8' }));
-      await new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => { ctx.drawImage(img, 0, 0, bounds.width, bounds.height); URL.revokeObjectURL(url); resolve(); };
-        img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
-        img.src = url;
+      const gSize = 10 * inv, half = gSize / 2;
+      const handles = [
+        { id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' },
+        { id: 'n', x: r.x + r.width / 2, y: r.y, cursor: 'ns-resize' },
+        { id: 'ne', x: r.x + r.width, y: r.y, cursor: 'nesw-resize' },
+        { id: 'e', x: r.x + r.width, y: r.y + r.height / 2, cursor: 'ew-resize' },
+        { id: 'se', x: r.x + r.width, y: r.y + r.height, cursor: 'nwse-resize' },
+        { id: 's', x: r.x + r.width / 2, y: r.y + r.height, cursor: 'ns-resize' },
+        { id: 'sw', x: r.x, y: r.y + r.height, cursor: 'nesw-resize' },
+        { id: 'w', x: r.x, y: r.y + r.height / 2, cursor: 'ew-resize' }
+      ];
+      handles.forEach(c => {
+        const hit = makeElement('svg:rect', {
+          className: 'qms-export-overlay',
+          x: c.x - 10 * inv, y: c.y - 10 * inv, width: 20 * inv, height: 20 * inv,
+          fill: 'transparent', style: { cursor: c.cursor, pointerEvents: 'all' }
+        });
+        const grip = makeElement('svg:rect', {
+          className: 'qms-export-overlay',
+          x: c.x - half, y: c.y - half, width: gSize, height: gSize, rx: String(2 * inv),
+          fill: '#ffd700', stroke: '#070a13', 'stroke-width': String(1.5 * inv),
+          style: { pointerEvents: 'none' }
+        });
+        hit.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          const snap = s._captureSnapshot('Resize Export Crop'), sx = e.clientX, sy = e.clientY;
+          const targetR = ensureEditableRect(), stR = { ...targetR };
+          let resized = false;
+          const onMove = (ev) => {
+            const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom;
+            if (!resized && Math.hypot(dx, dy) > 1) resized = true;
+            if (c.id.includes('e')) targetR.width = Math.max(40, Math.round(stR.width + dx));
+            if (c.id.includes('s')) targetR.height = Math.max(40, Math.round(stR.height + dy));
+            if (c.id.includes('w')) { const nw = Math.max(40, Math.round(stR.width - dx)); targetR.x = Math.round(stR.x + (stR.width - nw)); targetR.width = nw; }
+            if (c.id.includes('n')) { const nh = Math.max(40, Math.round(stR.height - dy)); targetR.y = Math.round(stR.y + (stR.height - nh)); targetR.height = nh; }
+            s.controlsLayer.innerHTML = '';
+            this.renderExportCropOverlay();
+            this._updateExportDialogStats?.();
+          };
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+            if (resized) { s._commitSnapshot(snap); s._renderAll(); }
+          };
+          window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+        });
+        s.controlsLayer.append(hit, grip);
       });
-    };
 
-    let pendingAnns = [];
-    for (const entry of visibleOrder) {
-      if (entry.kind === 'ann') { const a = annById.get(entry.id); if (a) pendingAnns.push(a); }
-      else if (entry.kind === 'plate') {
-        if (pendingAnns.length > 0) { await drawAnnBatch(pendingAnns); pendingAnns = []; }
-        const p = plateById.get(entry.id);
-        if (p) {
-          if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(p.x - bounds.x, p.y - bounds.y, p.width, p.height); }
-          ctx.drawImage(p.img, p.x - bounds.x, p.y - bounds.y, p.width, p.height);
-        }
+      if (s.floatingHeaderHost && !s.selectedId && !s._isExportDialogOpen && s.exportRect) {
+        const vpW = s.viewport?.clientWidth || 800, vpH = s.viewport?.clientHeight || 500;
+        const pill = makeElement('div', { className: 'qms-plate-header', style: { borderColor: '#ffd700' }, onmousedown: (e) => e.stopPropagation() }, [
+          makeElement('span', { className: 'qms-dim-badge', style: { color: '#ffd700', fontWeight: '700' } }, `📐 Crop: ${r.width}×${r.height}`),
+          makeElement('button', { className: 'qms-hdr-btn', style: { color: '#00e676' }, onclick: () => this.openExportDialog() }, '📤 Export'),
+          makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72' }, onclick: () => { s._pushHistory('Reset Export Crop'); s.exportRect = null; s._renderAll(); s.showToast('📐 Export crop reset to Auto'); } }, '✕ Auto')
+        ]);
+        s.floatingHeaderHost.appendChild(pill);
+        pill.style.left = `${Math.round(Math.max(10, Math.min(vpW - (pill.offsetWidth || 210) - 10, r.x * s.zoom + s.panX)))}px`;
+        pill.style.top = `${Math.round(Math.max(10, Math.min(vpH - (pill.offsetHeight || 30) - 10, r.y * s.zoom + s.panY - (pill.offsetHeight || 30) - 8)))}px`;
       }
     }
-    if (pendingAnns.length > 0) await drawAnnBatch(pendingAnns);
-    return out;
-  }
 
+  async buildExportCanvas() {
+      const s = this.studio;
+      this.syncZOrder();
+      const visibleOrder = s.zOrder.filter(entry => {
+        const item = entry.kind === 'plate' ? s.plates.find(p => p.id === entry.id) : (s.annotations || []).find(a => a.id === entry.id);
+        return item && !item._hidden;
+      });
+      if (visibleOrder.length === 0) return null;
+      const visiblePlates = s.plates.filter(p => !p._hidden), visibleAnns = (s.annotations || []).filter(a => !a._hidden);
+      const activeRect = this.getActiveExportRect();
+      const hasCustomRect = Boolean(s.exportRect && s.exportRect.width > 10 && s.exportRect.height > 10);
+      if (!visibleAnns.length && !hasCustomRect && visiblePlates.length === 1 && s.previewBg === 'alpha') {
+        const p = visiblePlates[0], nw = p.img.naturalWidth || p.img.width || p.width, nh = p.img.naturalHeight || p.img.height || p.height;
+        const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+        const ctx = c.getContext('2d');
+        if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(0, 0, nw, nh); }
+        ctx.drawImage(p.img, 0, 0, nw, nh);
+        return c;
+      }
+
+      const bounds = StudioGeometry.computeExportBounds(
+        { placedImages: visiblePlates, annotations: visibleAnns, exportRect: activeRect, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
+        (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
+      );
+      const scale = s.prefs.exportScale || 2, out = document.createElement('canvas');
+      out.width = Math.round(bounds.width * scale); out.height = Math.round(bounds.height * scale);
+      const ctx = out.getContext('2d'); ctx.scale(scale, scale);
+      if (s.previewBg === 'color') { ctx.fillStyle = s.previewColor || 'rgb(15, 23, 42)'; ctx.fillRect(0, 0, bounds.width, bounds.height); }
+
+      const plateById = new Map(visiblePlates.map(p => [p.id, p])), annById = new Map(visibleAnns.map(a => [a.id, a]));
+      const drawAnnBatch = async (anns) => {
+        if (!anns.length) return;
+        const svgBand = s.vector.createVectorBandSvg(anns, 1, false, 1);
+        svgBand.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        svgBand.setAttribute('width', String(bounds.width)); svgBand.setAttribute('height', String(bounds.height));
+        svgBand.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
+        svgBand.removeAttribute('style');
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgBand)], { type: 'image/svg+xml;charset=utf-8' }));
+        await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => { ctx.drawImage(img, 0, 0, bounds.width, bounds.height); URL.revokeObjectURL(url); resolve(); };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+          img.src = url;
+        });
+      };
+
+      let pendingAnns = [];
+      for (const entry of visibleOrder) {
+        if (entry.kind === 'ann') { const a = annById.get(entry.id); if (a) pendingAnns.push(a); }
+        else if (entry.kind === 'plate') {
+          if (pendingAnns.length > 0) { await drawAnnBatch(pendingAnns); pendingAnns = []; }
+          const p = plateById.get(entry.id);
+          if (p) {
+            if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(p.x - bounds.x, p.y - bounds.y, p.width, p.height); }
+            ctx.drawImage(p.img, p.x - bounds.x, p.y - bounds.y, p.width, p.height);
+          }
+        }
+      }
+      if (pendingAnns.length > 0) await drawAnnBatch(pendingAnns);
+      return out;
+    }
   copySinglePlateToClipboard(plate, btn = null) {
     if (!plate?.img) return;
     const nw = plate.img.naturalWidth || plate.img.width || plate.width, nh = plate.img.naturalHeight || plate.img.height || plate.height;
@@ -504,6 +635,142 @@ class MinimalStudioLayersExport {
       s.showToast(`💾 Saved ${c.width}×${c.height} PNG`);
     }, 'image/png');
   }
+
+  getActiveExportRect() {
+      const s = this.studio;
+      if (s.exportRect && s.exportRect.width > 10 && s.exportRect.height > 10) return s.exportRect;
+      if (s._exportPreviewRect && s._exportPreviewRect.width > 10 && s._exportPreviewRect.height > 10) return s._exportPreviewRect;
+      return null;
+    }
+
+  openExportDialog(anchorBtn = null) {
+      const s = this.studio;
+      if (s._commitActiveTextEditor) s._commitActiveTextEditor();
+      if (s._activePopover?.classList.contains('qms-export-pop')) {
+        s._closePopover();
+        return;
+      }
+
+      this.syncZOrder();
+      const visiblePlates = s.plates.filter(p => !p._hidden);
+      const visibleAnns = (s.annotations || []).filter(a => !a._hidden);
+      if (visiblePlates.length === 0 && visibleAnns.length === 0) {
+        s.showToast('Add an image or draw a curve first before exporting');
+        return;
+      }
+
+      s._closePopover();
+      if (!s.exportRect) {
+        const autoBounds = StudioGeometry.computeExportBounds(
+          { placedImages: visiblePlates, annotations: visibleAnns, exportRect: null, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
+          (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
+        );
+        s._exportPreviewRect = { x: autoBounds.x, y: autoBounds.y, width: autoBounds.width, height: autoBounds.height };
+      }
+      s._isExportDialogOpen = true;
+      s._renderAll();
+
+      const p = s.prefs;
+      const statsEl = makeElement('div', { style: { fontFamily: 'monospace', fontSize: '11.5px', color: '#ffd700', fontWeight: '700' } });
+      const statusHint = makeElement('div', { style: { fontSize: '11px', color: '#94a3b8', lineHeight: '1.4' } });
+
+      const refreshStats = () => {
+        const r = this.getActiveExportRect();
+        const sc = p.exportScale || 2;
+        if (r) {
+          statsEl.textContent = `${Math.round(r.width)} × ${Math.round(r.height)} px  (${Math.round(r.width * sc)} × ${Math.round(r.height * sc)} @ ${sc}x)`;
+        }
+        statusHint.textContent = s.exportRect
+          ? '✂️ Custom dashed crop active — drag corners/edges to adjust.'
+          : '📐 Proposed export border shown — drag dashed handles to crop, or export as-is.';
+      };
+      this._updateExportDialogStats = refreshStats;
+      refreshStats();
+
+      const scaleSeg = s._elSeg([['1', '1x'], ['2', '2x'], ['3', '3x']], String(p.exportScale || 2), (val) => {
+        p.exportScale = parseInt(val, 10) || 2;
+        s._saveStudioPrefs();
+        refreshStats();
+        pop.querySelectorAll('.qms-exp-scale-btn').forEach(b => b.classList.toggle('active', b.dataset.sc === val));
+      });
+
+      const bgSeg = s._elSeg([['alpha', '🏁 Transparent'], ['color', '🎨 Backdrop']], s.previewBg, (mode) => {
+        s._setPreviewBg(mode);
+      });
+
+      const fitAllBtn = makeElement('button', {
+        className: 'qms-btn',
+        style: { flex: '1', justifyContent: 'center', fontSize: '11px' },
+        title: 'Reset dashed export border to fit all visible items',
+        onclick: () => {
+          if (s.exportRect) { s._pushHistory('Reset Export Crop'); s.exportRect = null; }
+          const autoB = StudioGeometry.computeExportBounds(
+            { placedImages: s.plates.filter(pl => !pl._hidden), annotations: (s.annotations || []).filter(a => !a._hidden), exportRect: null, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
+            (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
+          );
+          s._exportPreviewRect = { x: autoB.x, y: autoB.y, width: autoB.width, height: autoB.height };
+          s._renderAll();
+          refreshStats();
+        }
+      }, '↺ Fit All');
+
+      const drawBoxBtn = makeElement('button', {
+        className: 'qms-btn',
+        style: { flex: '1', justifyContent: 'center', fontSize: '11px', color: '#ffd700' },
+        title: 'Drag a fresh export box directly on the canvas',
+        onclick: () => {
+          this.toggleExportCropMode(true);
+        }
+      }, '⬚ Draw Box');
+
+      const copyBtn = makeElement('button', {
+        className: 'qms-btn primary',
+        style: { flex: '1', justifyContent: 'center', padding: '7px 10px', fontSize: '11.5px' },
+        onclick: async () => {
+          await this.copyCompositeToClipboard(copyBtn);
+        }
+      }, '📋 Copy Clipboard');
+
+      const saveBtn = makeElement('button', {
+        className: 'qms-btn',
+        style: { flex: '1', justifyContent: 'center', padding: '7px 10px', fontSize: '11.5px', color: '#00f2fe', borderColor: 'rgba(0, 242, 254, 0.5)' },
+        onclick: async () => {
+          await this.downloadCompositePng();
+        }
+      }, '💾 Save PNG');
+
+      const pop = makeElement('div', {
+        className: 'qms-popover qms-export-pop',
+        onmousedown: (e) => e.stopPropagation()
+      }, [
+        makeElement('div', { className: 'qms-hue-hdr-row' }, [
+          makeElement('span', { className: 'qms-pop-title', style: { color: '#ffd700' } }, '📤 Export Frame'),
+          makeElement('button', {
+            className: 'qms-btn', style: { padding: '2px 8px', fontSize: '10.5px' },
+            onclick: () => s._closePopover()
+          }, '✕ Done')
+        ]),
+        statsEl,
+        statusHint,
+        makeElement('div', { className: 'qms-alpha-pair' }, [
+          makeElement('span', { className: 'qms-alpha-lbl' }, 'Resolution'),
+          scaleSeg
+        ]),
+        makeElement('div', { className: 'qms-alpha-pair' }, [
+          makeElement('span', { className: 'qms-alpha-lbl' }, 'Background'),
+          bgSeg
+        ]),
+        makeElement('div', { style: { display: 'flex', gap: '6px' } }, [fitAllBtn, drawBoxBtn]),
+        makeElement('div', { className: 'qms-alpha-divider', style: { gap: '7px' } }, [copyBtn, saveBtn])
+      ]);
+
+      s._positionAndBindPopover(pop, anchorBtn || s.exportTopBtn || '.qms-topbar', '.qms-export-overlay');
+      if (s.viewport) {
+        pop.style.left = 'auto';
+        pop.style.right = '12px';
+        pop.style.top = '10px';
+      }
+    }
 }
 
 globalThis.MinimalStudioLayersExport = MinimalStudioLayersExport;

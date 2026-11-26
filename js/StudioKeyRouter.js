@@ -124,37 +124,51 @@ class StudioKeyRouter {
   }
 
   handleKeyDown(e) {
-    if (this.studio && !this.studio.rootEl?.isConnected) return;
-    if (this._isExternallyPaused()) return;
-    if (this._isBlockedTarget(e.target)) return;
+      if (this.studio && !this.studio.rootEl?.isConnected) return;
+      if (this._isExternallyPaused()) return;
+      if (this._isBlockedTarget(e.target)) return;
 
-    const combo = StudioKeyRouter.eventToCombo(e);
-    if (!combo) return;
+      const s = this.studio;
+      if (s?._armedNoteCurveId && s.selectedAnnId === s._armedNoteCurveId) {
+        const curve = s._getSelectedAnnotation?.();
+        if (curve?.type === 'curve' && !curve._isEditingText && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (e.key && e.key.length === 1 && ![' ', '/', '\\'].includes(e.key)) {
+            e.preventDefault();
+            e.stopPropagation();
+            const ch = e.key;
+            s._armedNoteCurveId = null;
+            s.vector.openInlineTextEditor(curve, s.vector.getCurveTextAnchorInfo(curve).anchorPt, null, ch);
+            return;
+          }
+        }
+      }
 
-    const matched = this.commands.find(cmd =>
-      cmd.combos.includes(combo) && (!cmd.when || cmd.when(this.studio, e))
-    );
-    if (!matched) return;
+      const combo = StudioKeyRouter.eventToCombo(e);
+      if (!combo) return;
 
-    e.preventDefault();
-    if (e.repeat && matched.holdVerb) return;
+      const matched = this.commands.find(cmd =>
+        cmd.combos.includes(combo) && (!cmd.when || cmd.when(this.studio, e))
+      );
+      if (!matched) return;
 
-    if (matched.holdVerb) {
-      if (this._activeHold?.cmd?.id === matched.id) return;
-      this.cancelHold();
-      this._activeHold = {
-        combo,
-        cmd: matched,
-        downAt: performance.now(),
-        didAct: false
-      };
-      matched.onBorrow?.(this.studio, e);
-      return;
+      e.preventDefault();
+      if (e.repeat && matched.holdVerb) return;
+
+      if (matched.holdVerb) {
+        if (this._activeHold?.cmd?.id === matched.id) return;
+        this.cancelHold();
+        this._activeHold = {
+          combo,
+          cmd: matched,
+          downAt: performance.now(),
+          didAct: false
+        };
+        matched.onBorrow?.(this.studio, e);
+        return;
+      }
+
+      matched.run?.(this.studio, e);
     }
-
-    matched.run?.(this.studio, e);
-  }
-
   handleKeyUp(e) {
     if (!this._activeHold) return;
     const hold = this._activeHold;

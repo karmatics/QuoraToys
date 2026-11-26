@@ -609,90 +609,90 @@ class StudioGeometry {
     }
 
   static computeExportBounds(stageState, measureTextFn = null) {
-      if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
-        return {
-          x: Math.round(stageState.exportRect.x),
-          y: Math.round(stageState.exportRect.y),
-          width: Math.round(stageState.exportRect.width),
-          height: Math.round(stageState.exportRect.height),
-          isCustom: true
+        if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
+          return {
+            x: Math.round(stageState.exportRect.x),
+            y: Math.round(stageState.exportRect.y),
+            width: Math.round(stageState.exportRect.width),
+            height: Math.round(stageState.exportRect.height),
+            isCustom: true
+          };
+        }
+
+        let hasContent = false;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const expand = (x1, y1, x2, y2) => {
+          hasContent = true;
+          minX = Math.min(minX, x1, x2);
+          minY = Math.min(minY, y1, y2);
+          maxX = Math.max(maxX, x1, x2);
+          maxY = Math.max(maxY, y1, y2);
         };
-      }
 
-      let hasContent = false;
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      const expand = (x1, y1, x2, y2) => {
-        hasContent = true;
-        minX = Math.min(minX, x1, x2);
-        minY = Math.min(minY, y1, y2);
-        maxX = Math.max(maxX, x1, x2);
-        maxY = Math.max(maxY, y1, y2);
-      };
+        (stageState.placedImages || []).forEach(plate => {
+          expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
+        });
 
-      (stageState.placedImages || []).forEach(plate => {
-        expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
-      });
+        (stageState.diffCallouts || []).forEach(diff => {
+          const r = (diff.radius || 16) + 16;
+          expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
+        });
 
-      (stageState.diffCallouts || []).forEach(diff => {
-        const r = (diff.radius || 16) + 16;
-        expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
-      });
-
-      (stageState.annotations || []).forEach(ann => {
-        if (ann.type === 'curve' && ann.beziers) {
-          const pad = (ann.strokeWidth || 4) + 18;
-          ann.beziers.forEach(seg => {
-            for (let t = 0; t <= 1.0001; t += 0.1) {
-              const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
-              expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+        (stageState.annotations || []).forEach(ann => {
+          if (ann.type === 'curve' && ann.beziers) {
+            const pad = (ann.strokeWidth || 4) + 18;
+            ann.beziers.forEach(seg => {
+              for (let t = 0; t <= 1.0001; t += 0.1) {
+                const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
+                expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+              }
+            });
+            if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
+              const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
+              const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
+              const anchor = isAtTail ? termSeg[3] : termSeg[0];
+              const exitVec = isAtTail
+                ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
+                : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+              const fontS = ann.fontSize || stageState.fontSize || 20;
+              const fontF = ann.fontFamily || stageState.fontFamily;
+              const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
+              const placement = StudioGeometry.computeTextBoxPlacement(
+                anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
+                ann.manualEdge ? ann.connectEdge : null
+              );
+              expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
             }
-          });
-          if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
-            const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
-            const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
-            const anchor = isAtTail ? termSeg[3] : termSeg[0];
-            const exitVec = isAtTail
-              ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
-              : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+          } else if (ann.type === 'text_badge') {
             const fontS = ann.fontSize || stageState.fontSize || 20;
             const fontF = ann.fontFamily || stageState.fontFamily;
-            const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
-            const placement = StudioGeometry.computeTextBoxPlacement(
-              anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
-              ann.manualEdge ? ann.connectEdge : null
-            );
-            expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
+            const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
+            expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
+          } else if (ann.type === 'circle_callout') {
+            expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
+          } else if (ann.type === 'box_callout') {
+            expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
+          } else if (ann.type === 'paint') {
+            if (ann.points) {
+              const r = (ann.width || 32) / 2 + 6;
+              ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
+            } else if (ann.bounds) {
+              const b = ann.bounds;
+              if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
+              else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
+            }
           }
-        } else if (ann.type === 'text_badge') {
-          const fontS = ann.fontSize || stageState.fontSize || 20;
-          const fontF = ann.fontFamily || stageState.fontFamily;
-          const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
-          expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
-        } else if (ann.type === 'circle_callout') {
-          expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
-        } else if (ann.type === 'box_callout') {
-          expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
-        } else if (ann.type === 'paint') {
-          if (ann.points) {
-            const r = (ann.width || 32) / 2 + 6;
-            ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
-          } else if (ann.bounds) {
-            const b = ann.bounds;
-            if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
-            else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
-          }
-        }
-      });
+        });
 
-      if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
+        if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
 
-      const margin = 16;
-      const x = Math.max(0, Math.floor(minX - margin));
-      const y = Math.max(0, Math.floor(minY - margin));
-      const width = Math.max(120, Math.ceil(maxX + margin) - x);
-      const height = Math.max(80, Math.ceil(maxY + margin) - y);
-      return { x, y, width, height, isCustom: false };
-    }
+        const margin = 16;
+        const x = Math.floor(minX - margin);
+        const y = Math.floor(minY - margin);
+        const width = Math.max(120, Math.ceil(maxX + margin) - x);
+        const height = Math.max(80, Math.ceil(maxY + margin) - y);
+        return { x, y, width, height, isCustom: false };
+      }
   static computeIncomingDir(points, tipIdx, lookbackPx = 18) {
       if (!points || tipIdx <= 0) return null;
       const tip = points[tipIdx];
@@ -798,57 +798,59 @@ class StudioGeometry {
     }
 
   static computeTerminalMarker(p0, exitTangent, strokeWidth = 3.2, zoomScale = 1.0, arrowStyle = 'concave') {
-      const z = Math.max(0.1, zoomScale || 1.0);
-      const ux = exitTangent[0];
-      const uy = exitTangent[1];
-      const nx = -uy;
-      const ny = ux;
-      const sw = Math.max(1.5, Math.min(12, strokeWidth || 3.2));
+        const z = Math.max(0.1, zoomScale || 1.0);
+        const ux = exitTangent[0];
+        const uy = exitTangent[1];
+        const nx = -uy;
+        const ny = ux;
+        const sw = Math.max(1.5, Math.min(20, strokeWidth || 3.2));
 
-      if (arrowStyle === 'dot') {
-        const r = Math.max(2.6, (sw * 1.15 + 1.2) / Math.sqrt(z));
+        if (arrowStyle === 'dot') {
+          const r = Math.max(2.6, (sw * 1.15 + 1.2) / Math.sqrt(z));
+          return {
+            kind: 'circle',
+            cx: p0[0],
+            cy: p0[1],
+            r,
+            effectiveWidth: sw / z,
+            shadowWidth: (sw + 2.4) / z,
+            glowWidth: (r * 2 + 10 / z),
+            midGlowWidth: (r * 2 + 3.2 / z),
+            coreWidth: Math.max(1.8, r * 0.65)
+          };
+        }
+
+        const isArch = arrowStyle === 'architectural';
+        const barbLen = isArch
+          ? Math.round((15 + sw * 1.35) / Math.sqrt(z))
+          : Math.round((14 + sw * 1.25) / Math.sqrt(z));
+        const barbSpread = isArch
+          ? Math.round((4.5 + sw * 0.55) / Math.sqrt(z))
+          : Math.round((8 + sw * 0.95) / Math.sqrt(z));
+        const waistBack = isArch
+          ? Math.round((8 + sw * 0.7) / Math.sqrt(z))
+          : Math.round((6 + sw * 0.6) / Math.sqrt(z));
+        const waistSpread = isArch
+          ? Math.max(1.2, (sw * 0.35) / Math.sqrt(z))
+          : Math.max(2, (sw * 0.75) / Math.sqrt(z));
+
+        const b1 = [p0[0] + ux * barbLen + nx * barbSpread, p0[1] + uy * barbLen + ny * barbSpread];
+        const b2 = [p0[0] + ux * barbLen - nx * barbSpread, p0[1] + uy * barbLen - ny * barbSpread];
+        const c1 = [p0[0] + ux * waistBack + nx * waistSpread, p0[1] + uy * waistBack + ny * waistSpread];
+        const c2 = [p0[0] + ux * waistBack - nx * waistBack * 0 - nx * waistSpread, p0[1] + uy * waistBack - ny * waistSpread];
+
+        const d = `M ${b1[0]} ${b1[1]} Q ${c1[0]} ${c1[1]} ${p0[0]} ${p0[1]} M ${p0[0]} ${p0[1]} Q ${c2[0]} ${c2[1]} ${b2[0]} ${b2[1]}`;
+
         return {
-          kind: 'circle',
-          cx: p0[0],
-          cy: p0[1],
-          r,
+          kind: 'path',
+          d,
           effectiveWidth: sw / z,
           shadowWidth: (sw + 2.4) / z,
-          glowWidth: r * 2 + 10 / z,
-          coreWidth: r
+          glowWidth: (sw + 10) / z,
+          midGlowWidth: (sw + 3.0) / z,
+          coreWidth: Math.max(1.8, sw * 0.62) / z
         };
       }
-
-      const isArch = arrowStyle === 'architectural';
-      const barbLen = isArch
-        ? Math.round((15 + sw * 1.35) / Math.sqrt(z))
-        : Math.round((14 + sw * 1.25) / Math.sqrt(z));
-      const barbSpread = isArch
-        ? Math.round((4.5 + sw * 0.55) / Math.sqrt(z))
-        : Math.round((8 + sw * 0.95) / Math.sqrt(z));
-      const waistBack = isArch
-        ? Math.round((8 + sw * 0.7) / Math.sqrt(z))
-        : Math.round((6 + sw * 0.6) / Math.sqrt(z));
-      const waistSpread = isArch
-        ? Math.max(1.2, (sw * 0.35) / Math.sqrt(z))
-        : Math.max(2, (sw * 0.75) / Math.sqrt(z));
-
-      const b1 = [p0[0] + ux * barbLen + nx * barbSpread, p0[1] + uy * barbLen + ny * barbSpread];
-      const b2 = [p0[0] + ux * barbLen - nx * barbSpread, p0[1] + uy * barbLen - ny * barbSpread];
-      const c1 = [p0[0] + ux * waistBack + nx * waistSpread, p0[1] + uy * waistBack + ny * waistSpread];
-      const c2 = [p0[0] + ux * waistBack - nx * waistSpread, p0[1] + uy * waistBack - ny * waistSpread];
-
-      const d = `M ${b1[0]} ${b1[1]} Q ${c1[0]} ${c1[1]} ${p0[0]} ${p0[1]} M ${p0[0]} ${p0[1]} Q ${c2[0]} ${c2[1]} ${b2[0]} ${b2[1]}`;
-
-      return {
-        kind: 'path',
-        d,
-        effectiveWidth: sw / z,
-        shadowWidth: (sw + 2.4) / z,
-        glowWidth: (sw + 10) / z,
-        coreWidth: 2.5 / z
-      };
-    }
 }
 
 globalThis.StudioGeometry = StudioGeometry;
