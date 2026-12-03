@@ -87,33 +87,35 @@ class MinimalStudioLayersExport {
   }
 
   getXrayDimmedPlateIds() {
-    const s = this.studio;
-    const dimmed = new Set();
-    if (!s._xrayActive || s.plates.length === 0) return dimmed;
-    this.syncZOrder();
-    if (s.selectedId) {
-      const selIdx = s.zOrder.findIndex(z => z.kind === 'plate' && z.id === s.selectedId);
-      if (selIdx !== -1) {
-        for (let i = selIdx + 1; i < s.zOrder.length; i++) {
-          if (s.zOrder[i].kind === 'plate') dimmed.add(s.zOrder[i].id);
-        }
-        if (dimmed.size > 0) return dimmed;
+      const s = this.studio;
+      const dimmed = new Set();
+      if (!s._xrayActive || s.plates.length === 0) return dimmed;
+      this.syncZOrder();
+
+      const hits = s._lastStagePt ? s._findHitsAtPoint(s._lastStagePt).filter(h => h.kind === 'plate' && h.opaque) : [];
+      if (hits.length > 1) {
+        dimmed.add(hits[0].id);
+        return dimmed;
       }
-    }
-    const hits = s._lastStagePt ? s._findHitsAtPoint(s._lastStagePt).filter(h => h.kind === 'plate' && h.opaque) : [];
-    if (hits.length > 1) {
-      dimmed.add(hits[0].id);
+
+      if (s.selectedId) {
+        const selIdx = s.zOrder.findIndex(z => z.kind === 'plate' && z.id === s.selectedId);
+        if (selIdx !== -1) {
+          for (let i = selIdx + 1; i < s.zOrder.length; i++) {
+            if (s.zOrder[i].kind === 'plate') dimmed.add(s.zOrder[i].id);
+          }
+          if (dimmed.size > 0) return dimmed;
+        }
+      }
+
+      for (let i = s.zOrder.length - 1; i >= 0; i--) {
+        if (s.zOrder[i].kind === 'plate') {
+          dimmed.add(s.zOrder[i].id);
+          break;
+        }
+      }
       return dimmed;
     }
-    for (let i = s.zOrder.length - 1; i >= 0; i--) {
-      if (s.zOrder[i].kind === 'plate') {
-        dimmed.add(s.zOrder[i].id);
-        break;
-      }
-    }
-    return dimmed;
-  }
-
   applyXrayPeek(active) {
     const s = this.studio;
     const next = Boolean(active);
@@ -255,36 +257,36 @@ class MinimalStudioLayersExport {
   }
 
   openLayersPopover() {
-    const s = this.studio;
-    if (this.layersPanelEl?.isConnected) { this.layersPanelEl.remove(); this.layersPanelEl = null; return; }
-    s._closePopover();
-    this.syncZOrder();
-    const listEl = makeElement('div', { className: 'qms-layers-list', style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '340px', overflowY: 'auto' } });
-    const headerEl = makeElement('div', { className: 'qms-hue-hdr-row', style: { cursor: 'grab' } }, [
-      makeElement('span', { className: 'qms-pop-title' }, '📑 Layers (Top → Bottom)'),
-      makeElement('button', { className: 'qms-btn', style: { padding: '2px 7px', fontSize: '10px' }, onclick: () => { panel.remove(); this.layersPanelEl = null; } }, '✕')
-    ]);
-    const panel = makeElement('div', {
-      className: 'qms-popover qms-layers-dock',
-      style: { width: '320px', top: '12px', right: '12px', zIndex: '65' },
-      onmousedown: (e) => e.stopPropagation()
-    }, [headerEl, makeElement('div', { style: { fontSize: '10.5px', color: '#94a3b8' } }, 'Click to select buried items • Click again on canvas to cycle'), listEl]);
+      const s = this.studio;
+      if (this.layersPanelEl?.isConnected) { this.layersPanelEl.remove(); this.layersPanelEl = null; return; }
+      s._closePopover();
+      this.syncZOrder();
+      const listEl = makeElement('div', { className: 'qms-layers-list', style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '340px', overflowY: 'auto' } });
+      const headerEl = makeElement('div', { className: 'qms-hue-hdr-row', style: { cursor: 'grab' } }, [
+        makeElement('span', { className: 'qms-pop-title' }, '📑 Layers (Top → Bottom)'),
+        makeElement('button', { className: 'qms-btn', style: { padding: '2px 7px', fontSize: '10px' }, onclick: () => { panel.remove(); this.layersPanelEl = null; } }, '✕')
+      ]);
+      const panel = makeElement('div', {
+        className: 'qms-popover qms-layers-dock',
+        style: { width: '320px', top: '12px', right: '12px', zIndex: '65' },
+        onmousedown: (e) => e.stopPropagation()
+      }, [headerEl, makeElement('div', { style: { fontSize: '10.5px', color: '#94a3b8' } }, 'Click to select buried items • Click again on canvas to cycle'), listEl]);
 
-    panel.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target.closest('button, input, select')) return;
-      e.preventDefault(); e.stopPropagation();
-      const vpRect = s.viewport.getBoundingClientRect(), pRect = panel.getBoundingClientRect();
-      const sx = e.clientX, sy = e.clientY, ox = pRect.left - vpRect.left, oy = pRect.top - vpRect.top;
-      panel.style.right = 'auto'; panel.style.left = `${Math.round(ox)}px`; panel.style.top = `${Math.round(oy)}px`; headerEl.style.cursor = 'grabbing';
-      const onMove = (ev) => { panel.style.left = `${Math.round(Math.max(8, Math.min(vpRect.width - pRect.width - 8, ox + ev.clientX - sx)))}px`; panel.style.top = `${Math.round(Math.max(8, Math.min(vpRect.height - pRect.height - 8, oy + ev.clientY - sy)))}px`; };
-      const onUp = () => { headerEl.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    });
-    s.viewport.appendChild(panel);
-    this.layersPanelEl = panel;
-    this.refreshLayersPanel();
-  }
-
+      panel.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, input, select')) return;
+        e.preventDefault(); e.stopPropagation();
+        const vpRect = s.viewport.getBoundingClientRect(), pRect = panel.getBoundingClientRect();
+        const sx = e.clientX, sy = e.clientY, ox = pRect.left - vpRect.left, oy = pRect.top - vpRect.top;
+        panel.style.right = 'auto'; panel.style.left = `${Math.round(ox)}px`; panel.style.top = `${Math.round(oy)}px`; headerEl.style.cursor = 'grabbing';
+        s.trackPointerDrag(e, {
+          onMove: (ev) => { panel.style.left = `${Math.round(Math.max(8, Math.min(vpRect.width - pRect.width - 8, ox + ev.clientX - sx)))}px`; panel.style.top = `${Math.round(Math.max(8, Math.min(vpRect.height - pRect.height - 8, oy + ev.clientY - sy)))}px`; },
+          onUp: () => { headerEl.style.cursor = 'grab'; }
+        });
+      });
+      s.viewport.appendChild(panel);
+      this.layersPanelEl = panel;
+      this.refreshLayersPanel();
+    }
   refreshLayersPanel() {
       const s = this.studio;
       if (!this.layersPanelEl?.isConnected) return;
@@ -394,144 +396,145 @@ class MinimalStudioLayersExport {
   }
 
   startExportCropDraw(e) {
-      const s = this.studio, startPt = s._vpToStage(e), inv = 1 / (s.zoom || 1.0);
-      const onMove = (ev) => {
-        const pt = s._vpToStage(ev);
-        s.transientLayer.innerHTML = '';
-        s.transientLayer.appendChild(makeElement('svg:rect', { x: Math.min(startPt[0], pt[0]), y: Math.min(startPt[1], pt[1]), width: Math.abs(pt[0] - startPt[0]), height: Math.abs(pt[1] - startPt[1]), fill: 'rgba(255, 215, 0, 0.12)', stroke: '#ffd700', 'stroke-width': String(2 * inv), 'stroke-dasharray': `${6 * inv},${4 * inv}` }));
-      };
-      const onUp = (ev) => {
-        window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
-        s.transientLayer.innerHTML = '';
-        const pt = s._vpToStage(ev), w = Math.round(Math.abs(pt[0] - startPt[0])), h = Math.round(Math.abs(pt[1] - startPt[1]));
-        this.toggleExportCropMode(false);
-        if (w > 20 && h > 20) {
-          s._pushHistory('Set Export Crop');
-          s.exportRect = { x: Math.round(Math.min(startPt[0], pt[0])), y: Math.round(Math.min(startPt[1], pt[1])), width: w, height: h };
-          s._exportPreviewRect = null;
-          s._renderAll();
-          this._updateExportDialogStats?.();
-          s.showToast(`📐 Export Crop set: ${w}×${h}px`);
-        }
-      };
-      window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    }
+        const s = this.studio, startPt = s._vpToStage(e), inv = 1 / (s.zoom || 1.0);
+        s.trackPointerDrag(e, {
+          onMove: (ev) => {
+            const pt = s._vpToStage(ev);
+            s.transientLayer.innerHTML = '';
+            s.transientLayer.appendChild(makeElement('svg:rect', { x: Math.min(startPt[0], pt[0]), y: Math.min(startPt[1], pt[1]), width: Math.abs(pt[0] - startPt[0]), height: Math.abs(pt[1] - startPt[1]), fill: 'rgba(255, 215, 0, 0.12)', stroke: '#ffd700', 'stroke-width': String(2 * inv), 'stroke-dasharray': `${6 * inv},${4 * inv}` }));
+          },
+          onUp: (ev) => {
+            s.transientLayer.innerHTML = '';
+            const pt = s._vpToStage(ev), w = Math.round(Math.abs(pt[0] - startPt[0])), h = Math.round(Math.abs(pt[1] - startPt[1]));
+            this.toggleExportCropMode(false);
+            if (w > 20 && h > 20) {
+              s._pushHistory('Set Export Crop');
+              s.exportRect = { x: Math.round(Math.min(startPt[0], pt[0])), y: Math.round(Math.min(startPt[1], pt[1])), width: w, height: h };
+              s._exportPreviewRect = null;
+              s._renderAll();
+              this._updateExportDialogStats?.();
+              s.showToast(`📐 Export Crop set: ${w}×${h}px`);
+            }
+          },
+          onCancel: () => {
+            s.transientLayer.innerHTML = '';
+            this.toggleExportCropMode(false);
+          }
+        });
+      }
 
   renderExportCropOverlay() {
-      const s = this.studio;
-      const r = this.getActiveExportRect();
-      if (!r || !s.controlsLayer) return;
+        const s = this.studio;
+        const r = this.getActiveExportRect();
+        if (!r || !s.controlsLayer) return;
 
-      const inv = 1 / (s.zoom || 1.0), big = 10000;
-      const ensureEditableRect = () => {
-        if (!s.exportRect && s._exportPreviewRect) {
-          s.exportRect = { ...s._exportPreviewRect };
-          s._exportPreviewRect = null;
+        const inv = 1 / (s.zoom || 1.0), big = 10000;
+        const ensureEditableRect = () => {
+          if (!s.exportRect && s._exportPreviewRect) {
+            s.exportRect = { ...s._exportPreviewRect };
+            s._exportPreviewRect = null;
+          }
+          return s.exportRect || r;
+        };
+
+        s.controlsLayer.appendChild(makeElement('svg:path', {
+          d: `M -${big} -${big} H ${big} V ${big} H -${big} Z M ${r.x} ${r.y} V ${r.y + r.height} H ${r.x + r.width} V ${r.y} Z`,
+          fill: 'rgba(0, 0, 0, 0.45)', 'fill-rule': 'evenodd', style: { pointerEvents: 'none' }
+        }));
+
+        const frameHit = makeElement('svg:rect', {
+          className: 'qms-export-overlay',
+          x: r.x, y: r.y, width: r.width, height: r.height,
+          fill: 'none', stroke: 'transparent', 'stroke-width': String(16 * inv),
+          style: { cursor: 'move', pointerEvents: 'stroke' }
+        });
+        const frame = makeElement('svg:rect', {
+          className: 'qms-export-overlay',
+          x: r.x, y: r.y, width: r.width, height: r.height,
+          fill: 'none', stroke: '#ffd700', 'stroke-width': String(2.2 * inv),
+          'stroke-dasharray': `${8 * inv},${5 * inv}`, style: { pointerEvents: 'none' }
+        });
+
+        frameHit.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return; e.stopPropagation();
+          const snap = s._captureSnapshot('Move Export Crop'), sx = e.clientX, sy = e.clientY;
+          const targetR = ensureEditableRect();
+          const ox = targetR.x, oy = targetR.y;
+          let moved = false;
+          s.trackPointerDrag(e, {
+            onMove: (ev) => {
+              const dx = Math.round((ev.clientX - sx) / s.zoom), dy = Math.round((ev.clientY - sy) / s.zoom);
+              if (!moved && (dx || dy)) moved = true;
+              targetR.x = ox + dx; targetR.y = oy + dy;
+              s.controlsLayer.innerHTML = '';
+              this.renderExportCropOverlay();
+              this._updateExportDialogStats?.();
+            },
+            onUp: () => { if (moved) { s._commitSnapshot(snap); s._renderAll(); } },
+            onCancel: () => { if (moved) { s._applySnapshot(snap); s._renderAll(); } }
+          });
+        });
+        s.controlsLayer.append(frameHit, frame);
+
+        const gSize = 10 * inv, half = gSize / 2;
+        const handles = [
+          { id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' },
+          { id: 'n', x: r.x + r.width / 2, y: r.y, cursor: 'ns-resize' },
+          { id: 'ne', x: r.x + r.width, y: r.y, cursor: 'nesw-resize' },
+          { id: 'e', x: r.x + r.width, y: r.y + r.height / 2, cursor: 'ew-resize' },
+          { id: 'se', x: r.x + r.width, y: r.y + r.height, cursor: 'nwse-resize' },
+          { id: 's', x: r.x + r.width / 2, y: r.y + r.height, cursor: 'ns-resize' },
+          { id: 'sw', x: r.x, y: r.y + r.height, cursor: 'nesw-resize' },
+          { id: 'w', x: r.x, y: r.y + r.height / 2, cursor: 'ew-resize' }
+        ];
+        handles.forEach(c => {
+          const hit = makeElement('svg:rect', {
+            className: 'qms-export-overlay',
+            x: c.x - 10 * inv, y: c.y - 10 * inv, width: 20 * inv, height: 20 * inv,
+            fill: 'transparent', style: { cursor: c.cursor, pointerEvents: 'all' }
+          });
+          const grip = makeElement('svg:rect', {
+            className: 'qms-export-overlay',
+            x: c.x - half, y: c.y - half, width: gSize, height: gSize, rx: String(2 * inv),
+            fill: '#ffd700', stroke: '#070a13', 'stroke-width': String(1.5 * inv),
+            style: { pointerEvents: 'none' }
+          });
+          hit.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            const snap = s._captureSnapshot('Resize Export Crop'), sx = e.clientX, sy = e.clientY;
+            const targetR = ensureEditableRect(), stR = { ...targetR };
+            let resized = false;
+            s.trackPointerDrag(e, {
+              onMove: (ev) => {
+                const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom;
+                if (!resized && Math.hypot(dx, dy) > 1) resized = true;
+                if (c.id.includes('e')) targetR.width = Math.max(40, Math.round(stR.width + dx));
+                if (c.id.includes('s')) targetR.height = Math.max(40, Math.round(stR.height + dy));
+                if (c.id.includes('w')) { const nw = Math.max(40, Math.round(stR.width - dx)); targetR.x = Math.round(stR.x + (stR.width - nw)); targetR.width = nw; }
+                if (c.id.includes('n')) { const nh = Math.max(40, Math.round(stR.height - dy)); targetR.y = Math.round(stR.y + (stR.height - nh)); targetR.height = nh; }
+                s.controlsLayer.innerHTML = '';
+                this.renderExportCropOverlay();
+                this._updateExportDialogStats?.();
+              },
+              onUp: () => { if (resized) { s._commitSnapshot(snap); s._renderAll(); } },
+              onCancel: () => { if (resized) { s._applySnapshot(snap); s._renderAll(); } }
+            });
+          });
+          s.controlsLayer.append(hit, grip);
+        });
+
+        if (s.floatingHeaderHost && !s.selectedId && !s._isExportDialogOpen && s.exportRect) {
+          const vpW = s.viewport?.clientWidth || 800, vpH = s.viewport?.clientHeight || 500;
+          const pill = makeElement('div', { className: 'qms-plate-header', style: { borderColor: '#ffd700' }, onmousedown: (e) => e.stopPropagation() }, [
+            makeElement('span', { className: 'qms-dim-badge', style: { color: '#ffd700', fontWeight: '700' } }, `📐 Crop: ${r.width}×${r.height}`),
+            makeElement('button', { className: 'qms-hdr-btn', style: { color: '#00e676' }, onclick: () => this.openExportDialog() }, '📤 Export'),
+            makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72' }, onclick: () => { s._pushHistory('Reset Export Crop'); s.exportRect = null; s._renderAll(); s.showToast('📐 Export crop reset to Auto'); } }, '✕ Auto')
+          ]);
+          s.floatingHeaderHost.appendChild(pill);
+          pill.style.left = `${Math.round(Math.max(10, Math.min(vpW - (pill.offsetWidth || 210) - 10, r.x * s.zoom + s.panX)))}px`;
+          pill.style.top = `${Math.round(Math.max(10, Math.min(vpH - (pill.offsetHeight || 30) - 10, r.y * s.zoom + s.panY - (pill.offsetHeight || 30) - 8)))}px`;
         }
-        return s.exportRect || r;
-      };
-
-      s.controlsLayer.appendChild(makeElement('svg:path', {
-        d: `M -${big} -${big} H ${big} V ${big} H -${big} Z M ${r.x} ${r.y} V ${r.y + r.height} H ${r.x + r.width} V ${r.y} Z`,
-        fill: 'rgba(0, 0, 0, 0.45)', 'fill-rule': 'evenodd', style: { pointerEvents: 'none' }
-      }));
-
-      const frameHit = makeElement('svg:rect', {
-        className: 'qms-export-overlay',
-        x: r.x, y: r.y, width: r.width, height: r.height,
-        fill: 'none', stroke: 'transparent', 'stroke-width': String(16 * inv),
-        style: { cursor: 'move', pointerEvents: 'stroke' }
-      });
-      const frame = makeElement('svg:rect', {
-        className: 'qms-export-overlay',
-        x: r.x, y: r.y, width: r.width, height: r.height,
-        fill: 'none', stroke: '#ffd700', 'stroke-width': String(2.2 * inv),
-        'stroke-dasharray': `${8 * inv},${5 * inv}`, style: { pointerEvents: 'none' }
-      });
-
-      frameHit.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return; e.stopPropagation();
-        const snap = s._captureSnapshot('Move Export Crop'), sx = e.clientX, sy = e.clientY;
-        const targetR = ensureEditableRect();
-        const ox = targetR.x, oy = targetR.y;
-        let moved = false;
-        const onMove = (ev) => {
-          const dx = Math.round((ev.clientX - sx) / s.zoom), dy = Math.round((ev.clientY - sy) / s.zoom);
-          if (!moved && (dx || dy)) moved = true;
-          targetR.x = ox + dx; targetR.y = oy + dy;
-          s.controlsLayer.innerHTML = '';
-          this.renderExportCropOverlay();
-          this._updateExportDialogStats?.();
-        };
-        const onUp = () => {
-          window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
-          if (moved) { s._commitSnapshot(snap); s._renderAll(); }
-        };
-        window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-      });
-      s.controlsLayer.append(frameHit, frame);
-
-      const gSize = 10 * inv, half = gSize / 2;
-      const handles = [
-        { id: 'nw', x: r.x, y: r.y, cursor: 'nwse-resize' },
-        { id: 'n', x: r.x + r.width / 2, y: r.y, cursor: 'ns-resize' },
-        { id: 'ne', x: r.x + r.width, y: r.y, cursor: 'nesw-resize' },
-        { id: 'e', x: r.x + r.width, y: r.y + r.height / 2, cursor: 'ew-resize' },
-        { id: 'se', x: r.x + r.width, y: r.y + r.height, cursor: 'nwse-resize' },
-        { id: 's', x: r.x + r.width / 2, y: r.y + r.height, cursor: 'ns-resize' },
-        { id: 'sw', x: r.x, y: r.y + r.height, cursor: 'nesw-resize' },
-        { id: 'w', x: r.x, y: r.y + r.height / 2, cursor: 'ew-resize' }
-      ];
-      handles.forEach(c => {
-        const hit = makeElement('svg:rect', {
-          className: 'qms-export-overlay',
-          x: c.x - 10 * inv, y: c.y - 10 * inv, width: 20 * inv, height: 20 * inv,
-          fill: 'transparent', style: { cursor: c.cursor, pointerEvents: 'all' }
-        });
-        const grip = makeElement('svg:rect', {
-          className: 'qms-export-overlay',
-          x: c.x - half, y: c.y - half, width: gSize, height: gSize, rx: String(2 * inv),
-          fill: '#ffd700', stroke: '#070a13', 'stroke-width': String(1.5 * inv),
-          style: { pointerEvents: 'none' }
-        });
-        hit.addEventListener('mousedown', (e) => {
-          e.stopPropagation();
-          const snap = s._captureSnapshot('Resize Export Crop'), sx = e.clientX, sy = e.clientY;
-          const targetR = ensureEditableRect(), stR = { ...targetR };
-          let resized = false;
-          const onMove = (ev) => {
-            const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom;
-            if (!resized && Math.hypot(dx, dy) > 1) resized = true;
-            if (c.id.includes('e')) targetR.width = Math.max(40, Math.round(stR.width + dx));
-            if (c.id.includes('s')) targetR.height = Math.max(40, Math.round(stR.height + dy));
-            if (c.id.includes('w')) { const nw = Math.max(40, Math.round(stR.width - dx)); targetR.x = Math.round(stR.x + (stR.width - nw)); targetR.width = nw; }
-            if (c.id.includes('n')) { const nh = Math.max(40, Math.round(stR.height - dy)); targetR.y = Math.round(stR.y + (stR.height - nh)); targetR.height = nh; }
-            s.controlsLayer.innerHTML = '';
-            this.renderExportCropOverlay();
-            this._updateExportDialogStats?.();
-          };
-          const onUp = () => {
-            window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
-            if (resized) { s._commitSnapshot(snap); s._renderAll(); }
-          };
-          window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-        });
-        s.controlsLayer.append(hit, grip);
-      });
-
-      if (s.floatingHeaderHost && !s.selectedId && !s._isExportDialogOpen && s.exportRect) {
-        const vpW = s.viewport?.clientWidth || 800, vpH = s.viewport?.clientHeight || 500;
-        const pill = makeElement('div', { className: 'qms-plate-header', style: { borderColor: '#ffd700' }, onmousedown: (e) => e.stopPropagation() }, [
-          makeElement('span', { className: 'qms-dim-badge', style: { color: '#ffd700', fontWeight: '700' } }, `📐 Crop: ${r.width}×${r.height}`),
-          makeElement('button', { className: 'qms-hdr-btn', style: { color: '#00e676' }, onclick: () => this.openExportDialog() }, '📤 Export'),
-          makeElement('button', { className: 'qms-hdr-btn', style: { color: '#ff7b72' }, onclick: () => { s._pushHistory('Reset Export Crop'); s.exportRect = null; s._renderAll(); s.showToast('📐 Export crop reset to Auto'); } }, '✕ Auto')
-        ]);
-        s.floatingHeaderHost.appendChild(pill);
-        pill.style.left = `${Math.round(Math.max(10, Math.min(vpW - (pill.offsetWidth || 210) - 10, r.x * s.zoom + s.panX)))}px`;
-        pill.style.top = `${Math.round(Math.max(10, Math.min(vpH - (pill.offsetHeight || 30) - 10, r.y * s.zoom + s.panY - (pill.offsetHeight || 30) - 8)))}px`;
       }
-    }
-
   async buildExportCanvas() {
       const s = this.studio;
       this.syncZOrder();
@@ -612,16 +615,19 @@ class MinimalStudioLayersExport {
   }
 
   canvasToClipboard(canvas, btn, toastMsg) {
-    const s = this.studio;
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      navigator.clipboard?.write?.([new ClipboardItem({ 'image/png': blob })]).then(() => {
-        if (btn) { const orig = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = orig; }, 1600); }
-        s.showToast(toastMsg);
-      }).catch(() => s.showToast('⚠️ Clipboard write blocked by browser'));
-    }, 'image/png');
-  }
-
+      const s = this.studio;
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+          s.showToast('⚠️ Clipboard PNG write unsupported here — use 📤 Export → 💾 Save PNG');
+          return;
+        }
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(() => {
+          if (btn) { const orig = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = orig; }, 1600); }
+          s.showToast(toastMsg);
+        }).catch(() => s.showToast('⚠️ Browser blocked clipboard write — click 📤 Export → 💾 Save PNG to download directly'));
+      }, 'image/png');
+    }
   async downloadCompositePng() {
     const s = this.studio;
     if (s._commitActiveTextEditor) s._commitActiveTextEditor();

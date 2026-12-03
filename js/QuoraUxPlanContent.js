@@ -69,11 +69,11 @@ class QuoraUxPlanContent {
   // ───────────────────────── Orientation ─────────────────────────
 
   static p_ux_status() {
-        return [
-          "**Steps 1–6 and Step 8 are now complete.** `QuoraMinimalStudio` has been modularized into four focused runtime files (`QuoraMinimalStudio.js`, `MinimalStudioMatting.js`, `MinimalStudioVector.js`, and `MinimalStudioLayersExport.js` + `StereogramEngine.js`), and the 15 superseded legacy studio files (`QuoraAnnotationComponent`, its managers, `QuoraControlPanel`, and `QuoraCleanStudioDialog`) have been retired.",
-          "Remaining roadmap items are **Step 7** (unified Pointer Events, smart trackpad two-finger pan vs. pinch-zoom, and IndexedDB session autosave) and **Step 9** (running the studio directly inside Quora and any webpage as a Chrome/Firefox extension)."
-        ];
-      }
+          return [
+            "**Steps 1–8 are now complete.** `QuoraMinimalStudio` is modularized across `QuoraMinimalStudio.js`, `MinimalStudioMatting.js`, `MinimalStudioVector.js`, `MinimalStudioLayersExport.js`, `StereogramEngine.js`, and `StudioSessionStore.js`, with unified `PointerEvents`, multi-touch gestures, stylus pressure, smart trackpad panning, and local-only IndexedDB autosave + `.json` project portability.",
+            "The remaining roadmap horizon is **Step 9**: packaging the studio as an in-page Chrome and Firefox extension so you can edit images directly inside Quora and any webpage."
+          ];
+        }
   static quote_ux_north_star() {
     return [
       "Drop a photo. Do something astonishing in three gestures. Never click a mode button."
@@ -360,27 +360,22 @@ class QuoraUxPlanContent {
   // ───────────────────────── Step 7 ─────────────────────────
 
   static p_ux_step7() {
+        return [
+          "**Step 7 (Done — `StudioSessionStore` & Pointer/Touch Ergonomics):** All viewport, plate, curve, knot, tangent, crop, and brush interactions now run on unified `PointerEvents` (`trackPointerDrag`) with stylus pressure modulation in the soft brush, 2-finger pinch zoom/pan, 2-finger tap Undo, 3-finger tap Redo, smart trackpad two-finger pan vs. wheel zoom (`Auto / Pan / Zoom`), kind clipboard fallbacks, and automatic local **IndexedDB** session autosave + `.json` project export/import + `Forget Everything`."
+        ];
+      }
+
+  static sidebar_ux_step7() {
       return [
-        "**Step 7 (In Progress — `StudioSessionStore` & Pointer/Touch Ergonomics):** Unifies all viewport, curve, knot, tangent, and brush interactions on `PointerEvents` (`_trackPointerDrag`) with stylus pressure, 2-finger pinch zoom/pan, 2-finger tap Undo, 3-finger tap Redo, smart trackpad pan vs. mouse wheel zoom, and automatic local **IndexedDB** session autosave + `.json` project export/import."
+        QuoraUxPlanContent._b(
+          "✅ **Landed in `StudioSessionStore` + `QuoraMinimalStudio`:**",
+          "• **PointerEvents Everywhere (`trackPointerDrag`):** Mouse, touch, and stylus share one capture-safe pipeline across dragging, resizing, drawing curves, bending knots, and brushing.",
+          "• **Stylus & Multi-Touch:** Pen pressure (`ev.pointerType === 'pen'`) modulates brush strength; 2-finger pinch zooms & pans (`touch-action: none`); 2-finger tap undoes and 3-finger tap redoes.",
+          "• **Smart Trackpad vs. Mouse Wheel (`_classifyWheelAction`):** Two-finger scroll pans smoothly while pinch (`ctrlKey`) and discrete mouse wheel zoom toward the cursor (overridable in `⋯ More ▾`).",
+          "• **Local-Only Persistence (`StudioSessionStore`):** Debounced IndexedDB autosave (`QuoraToys_StudioSession_DB`), `.json` project Save/Open + drop-on-canvas import, and **🧹 Forget Everything** — images never leave the machine."
+        )
       ];
     }
-  static sidebar_ux_step7() {
-    return [
-      QuoraUxPlanContent._b(
-        "• **After a drop, ask a better question.** Instead of a header pill with seventeen buttons, five chips appear attached to the image: Remove · Recolor · Magic Eye · Draw · Touch up, each with its key. Hovering plays a two-second micro-demo; a small “Try on a sample” under each reuses the demo generators you already have (`_loadTwoBackgroundDemo`, `_loadHueDemo`, `_loadMagicEyeDemo`). After the first action the chips settle into the strip.",
-        "• **Bundled samples** chosen for the showpiece flows: a car, a portrait with hair, a product on white, a depth-map shape.",
-        "• **Dynamics with purpose.** Springs for Lift and Return, 150 to 200 ms morphs for the strip, handles that breathe, previews that follow the pointer. All of it respects the reduced-motion setting.",
-        "• **Pointer Events everywhere,** with pointer capture, so mouse, touch and pen share one path. Pen pressure drives brush size and opacity.",
-        "• **Touch has no keyboard,** so quasimodes get thumb-zone latches (Invert, Smooth, Protect); a two-finger tap undoes and a three-finger tap redoes.",
-        "• **Plain words and full keyboard access:** jargon-free labels, visible focus rings, names for every chip, and the Enter and Esc hierarchy as the keyboard path.",
-        "• **Kind failures.** If clipboard permission is denied, show a one-line fix and the drag-and-drop alternative instead of a toast that disappears.",
-        "• **Performance budget:** first interaction under 200 ms, slider drags at 50 fps or better on a 12-megapixel image via a proxy, history memory capped by tiles.",
-        "• **Local by default.** State plainly that images never leave the machine.",
-        "**Open questions:** Q13 (is touch in scope for the demo build?), Q14 (autosave and project files)."
-      )
-    ];
-  }
-
   // ───────────────────────── Step 8 ─────────────────────────
 
   static p_ux_step8() {

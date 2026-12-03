@@ -632,25 +632,31 @@ class MinimalStudioMatting {
     }
   }
 
-  handleRecolorPickClick(plate, e, anchorEl = null) {
-    const s = this.studio;
-    const px = this.samplePlatePixelAtEvent(plate, e);
-    if (!px) return;
-    if (px.a < 12) { this.pulsePickHudWarning('That spot is transparent — click a colored region to recolor'); return; }
-    if (px.delta < 12) { this.pulsePickHudWarning('That spot is neutral gray — click a colored part of the subject'); return; }
+  handleRecolorPickClick(plate, e, anchorEl = null, opts = {}) {
+      const s = this.studio;
+      const px = this.samplePlatePixelAtEvent(plate, e);
+      if (!px) return;
+      if (px.a < 12) {
+        if (!opts.quiet) this.pulsePickHudWarning('That spot is transparent — click a colored region to recolor');
+        return;
+      }
+      if (px.delta < 12) {
+        if (opts.quiet) s._setWhisper?.('Neutral gray/white spot — use C + click on a colored area to recolor');
+        else this.pulsePickHudWarning('That spot is neutral gray — click a colored part of the subject');
+        return;
+      }
 
-    s._pickMode = null; s._pickPlateId = null; this.hideColorLoupe();
-    s._pushHistory('Recolor Subject');
-    const prevTarget = plate.recolorInfo?.targetColor || 'rgb(0, 205, 255)';
-    const tol = plate.recolorInfo?.tol ?? 42;
-    plate.recolorInfo = { fromHue: px.hue, targetColor: prevTarget, tol };
-    s._recolorPlateId = plate.id;
-    this.applyRecolorToPlate(plate, px.hue, prevTarget, tol, false);
+      s._pickMode = null; s._pickPlateId = null; this.hideColorLoupe();
+      s._pushHistory('Recolor Subject');
+      const prevTarget = plate.recolorInfo?.targetColor || 'rgb(0, 205, 255)';
+      const tol = plate.recolorInfo?.tol ?? 42;
+      plate.recolorInfo = { fromHue: px.hue, targetColor: prevTarget, tol };
+      s._recolorPlateId = plate.id;
+      this.applyRecolorToPlate(plate, px.hue, prevTarget, tol, false);
 
-    const anchor = anchorEl || s.drawInspectorBar?.querySelector('.qms-recolor-swatch-btn') || s.floatingHeaderHost?.querySelector('.qms-plate-header');
-    if (anchor) this.openRecolorColorPicker(plate, anchor);
-  }
-
+      const anchor = anchorEl || s.drawInspectorBar?.querySelector('.qms-recolor-swatch-btn') || s.floatingHeaderHost?.querySelector('.qms-plate-header');
+      if (anchor) this.openRecolorColorPicker(plate, anchor);
+    }
   openRecolorColorPicker(plate, anchorEl) {
     const s = this.studio;
     if (!plate?.recolorInfo || typeof ColorPicker === 'undefined') return;
@@ -823,190 +829,204 @@ class MinimalStudioMatting {
   }
 
   startBrushStroke(plate, e) {
-    const s = this.studio;
-    const isMaskTarget = s.prefs.brushTarget === 'mask';
-    const base = plate.originalImg || plate.img;
-    const fullW = base.naturalWidth || base.width, fullH = base.naturalHeight || base.height;
-    if (!fullW || !fullH) return;
+      const s = this.studio;
+      const isMaskTarget = s.prefs.brushTarget === 'mask';
+      const base = plate.originalImg || plate.img;
+      const fullW = base.naturalWidth || base.width, fullH = base.naturalHeight || base.height;
+      if (!fullW || !fullH) return;
 
-    const mode = this.resolveBrushModeForEvent(e);
-    const featherPct = Math.max(0, Math.min(400, s.prefs.brushSoftness ?? 65));
-    const strength = Math.max(0.05, Math.min(1, (s.prefs.brushStrength ?? 100) / 100));
-    const isFlow = Boolean(s.prefs.brushFlow);
+      const mode = this.resolveBrushModeForEvent(e);
+      const featherPct = Math.max(0, Math.min(400, s.prefs.brushSoftness ?? 65));
+      const strength = Math.max(0.05, Math.min(1, (s.prefs.brushStrength ?? 100) / 100));
+      const isFlow = Boolean(s.prefs.brushFlow);
+      const usePressure = s.prefs.penPressure !== false;
+      const getPressureScale = (ev) => (usePressure && ev?.pointerType === 'pen')
+        ? Math.max(0.15, Math.min(1.0, (ev.pressure || 0.5) * 1.15))
+        : 1.0;
 
-    const stageCoreR = Math.max(0.5, (s.prefs.brushSize || 44) / 2) / Math.max(0.1, s.zoom);
-    const fullAvgScale = ((fullW / Math.max(1, plate.width)) + (fullH / Math.max(1, plate.height))) / 2;
-    const fullCoreR = Math.max(0.5, stageCoreR * fullAvgScale);
-    const fullOuterR = fullCoreR * (1 + featherPct / 100);
-    const toNormPt = (ev) => {
-      const [wx, wy] = s._vpToStage(ev);
-      return [(wx - plate.x) / Math.max(1, plate.width), (wy - plate.y) / Math.max(1, plate.height)];
-    };
+      const stageCoreR = Math.max(0.5, (s.prefs.brushSize || 44) / 2) / Math.max(0.1, s.zoom);
+      const fullAvgScale = ((fullW / Math.max(1, plate.width)) + (fullH / Math.max(1, plate.height))) / 2;
+      const fullCoreR = Math.max(0.5, stageCoreR * fullAvgScale);
+      const fullOuterR = fullCoreR * (1 + featherPct / 100);
+      const toNormPt = (ev) => {
+        const [wx, wy] = s._vpToStage(ev);
+        return [(wx - plate.x) / Math.max(1, plate.width), (wy - plate.y) / Math.max(1, plate.height)];
+      };
 
-    const proxyScale = Math.min(1, 900 / Math.max(fullW, fullH));
-    const pw = Math.max(1, Math.round(fullW * proxyScale)), ph = Math.max(1, Math.round(fullH * proxyScale));
-    const pCoreR = Math.max(0.5, fullCoreR * proxyScale), pOuterR = pCoreR * (1 + featherPct / 100);
-    const stepFrac = Math.max(1.2, Math.min(pCoreR * 0.45, pOuterR * 0.25));
+      const proxyScale = Math.min(1, 900 / Math.max(fullW, fullH));
+      const pw = Math.max(1, Math.round(fullW * proxyScale)), ph = Math.max(1, Math.round(fullH * proxyScale));
+      const pCoreR = Math.max(0.5, fullCoreR * proxyScale), pOuterR = pCoreR * (1 + featherPct / 100);
+      const stepFrac = Math.max(1.2, Math.min(pCoreR * 0.45, pOuterR * 0.25));
 
-    let preSnapCanvas, targetProxyCanvas, baseProxyData, origProxyData = null;
-    let maskRgb = [255, 45, 130];
-
-    if (isMaskTarget) {
-      const gm = this.ensurePlateGarbageMask(plate);
-      plate.showMask = true;
-      maskRgb = this.parseRgbTuple(gm.color || s.prefs.maskColor);
-      preSnapCanvas = document.createElement('canvas');
-      preSnapCanvas.width = gm.w; preSnapCanvas.height = gm.h;
-      preSnapCanvas.getContext('2d').drawImage(gm.canvas, 0, 0);
-      s._pushHistory(mode === 'erase-mask' ? 'Unprotect Mask' : 'Protect Mask', { plateId: plate.id, frozenMaskCanvas: preSnapCanvas });
-      if (!plate._liveMaskEl) s._renderAll();
-      targetProxyCanvas = document.createElement('canvas');
-      targetProxyCanvas.width = pw; targetProxyCanvas.height = ph;
-      const tCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
-      tCtx.drawImage(preSnapCanvas, 0, 0, pw, ph);
-      baseProxyData = tCtx.getImageData(0, 0, pw, ph);
-    } else {
-      preSnapCanvas = document.createElement('canvas');
-      preSnapCanvas.width = fullW; preSnapCanvas.height = fullH;
-      preSnapCanvas.getContext('2d').drawImage(plate.img, 0, 0, fullW, fullH);
-      if (!plate._brushOrigCanvas) {
-        const oc = document.createElement('canvas');
-        oc.width = fullW; oc.height = fullH;
-        oc.getContext('2d').drawImage(base, 0, 0, fullW, fullH);
-        plate._brushOrigCanvas = oc;
-      }
-      const histLabel = mode === 'restore' ? 'Restore Brush' : (mode === 'smooth' ? 'Smooth Edges' : (mode === 'defringe' ? 'Defringe Halos' : 'Soft Alpha Brush'));
-      s._pushHistory(histLabel, { plateId: plate.id, frozenImg: preSnapCanvas });
-      targetProxyCanvas = document.createElement('canvas');
-      targetProxyCanvas.width = pw; targetProxyCanvas.height = ph;
-      const tCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
-      tCtx.drawImage(preSnapCanvas, 0, 0, pw, ph);
-      baseProxyData = tCtx.getImageData(0, 0, pw, ph);
-      if (mode === 'restore') {
-        const ocProxy = document.createElement('canvas');
-        ocProxy.width = pw; ocProxy.height = ph;
-        const ocCtx = ocProxy.getContext('2d', { willReadFrequently: true });
-        ocCtx.drawImage(plate._brushOrigCanvas, 0, 0, pw, ph);
-        origProxyData = ocCtx.getImageData(0, 0, pw, ph);
-      }
-    }
-
-    const workProxyImgData = new ImageData(new Uint8ClampedArray(baseProxyData.data), pw, ph);
-    const workProxyCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
-    const covProxy = new Float32Array(pw * ph);
-
-    let liveEl = isMaskTarget ? plate._liveMaskEl : plate._liveMediaEl;
-    if (!(liveEl instanceof HTMLCanvasElement)) {
-      liveEl = document.createElement('canvas');
-      liveEl.className = isMaskTarget ? 'qms-plate-mask-overlay' : 'qms-plate-media';
-      if (plate._liveMediaEl?.parentElement) {
-        if (isMaskTarget && plate._liveMaskEl) plate._liveMaskEl.parentElement.replaceChild(liveEl, plate._liveMaskEl);
-        else if (!isMaskTarget) plate._liveMediaEl.parentElement.replaceChild(liveEl, plate._liveMediaEl);
-      }
-      if (isMaskTarget) plate._liveMaskEl = liveEl;
-      else plate._liveMediaEl = liveEl;
-    }
-    liveEl.width = pw; liveEl.height = ph;
-    const liveCtx = liveEl.getContext('2d');
-    liveCtx.putImageData(workProxyImgData, 0, 0);
-
-    const liveEffect = this._createLiveMaskEffectContext(plate, isMaskTarget, fullW, fullH, pw, ph, workProxyImgData);
-    let effectRaf = null;
-
-    const recordedNormPts = [];
-    const stampSegment = (u0, v0, u1, v1) => {
-      const x0 = u0 * pw, y0 = v0 * ph, x1 = u1 * pw, y1 = v1 * ph;
-      const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / stepFrac));
-      let minX = pw, minY = ph, maxX = 0, maxY = 0;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const box = this.stampCoverageDab(covProxy, pw, ph, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, pCoreR, pOuterR, strength, isFlow);
-        if (box) { minX = Math.min(minX, box.x0); minY = Math.min(minY, box.y0); maxX = Math.max(maxX, box.x1); maxY = Math.max(maxY, box.y1); }
-      }
-      if (maxX > minX && maxY > minY) {
-        this.applyBrushRegion(baseProxyData, origProxyData, covProxy, workProxyImgData, pw, ph, minX, minY, maxX, maxY, mode, maskRgb);
-        workProxyCtx.putImageData(workProxyImgData, 0, 0, minX, minY, maxX - minX, maxY - minY);
-        liveCtx.drawImage(targetProxyCanvas, minX, minY, maxX - minX, maxY - minY, minX, minY, maxX - minX, maxY - minY);
-        if (liveEffect && !effectRaf) effectRaf = requestAnimationFrame(() => { effectRaf = null; liveEffect.render(); });
-      }
-    };
-
-    const startNorm = toNormPt(e);
-    if (e.shiftKey && this._lastBrushPlateId === plate.id && this._lastBrushEndNorm) {
-      recordedNormPts.push(this._lastBrushEndNorm, startNorm);
-      stampSegment(this._lastBrushEndNorm[0], this._lastBrushEndNorm[1], startNorm[0], startNorm[1]);
-    } else {
-      recordedNormPts.push(startNorm);
-      stampSegment(startNorm[0], startNorm[1], startNorm[0], startNorm[1]);
-    }
-
-    let prevNorm = startNorm;
-    this.updateBrushReticle(e);
-    const onMove = (ev) => {
-      s._lastMouseEvt = ev;
-      this.updateBrushReticle(ev);
-      const curNorm = toNormPt(ev);
-      recordedNormPts.push(curNorm);
-      stampSegment(prevNorm[0], prevNorm[1], curNorm[0], curNorm[1]);
-      prevNorm = curNorm;
-    };
-
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      if (effectRaf) { cancelAnimationFrame(effectRaf); effectRaf = null; }
-      this._lastBrushPlateId = plate.id;
-      this._lastBrushEndNorm = prevNorm;
-
-      let finalCanvas;
-      if (proxyScale >= 0.999) {
-        finalCanvas = targetProxyCanvas;
-      } else {
-        finalCanvas = document.createElement('canvas');
-        finalCanvas.width = fullW; finalCanvas.height = fullH;
-        const fCtx = finalCanvas.getContext('2d', { willReadFrequently: true });
-        fCtx.drawImage(preSnapCanvas, 0, 0, fullW, fullH);
-        const fBase = fCtx.getImageData(0, 0, fullW, fullH);
-        const fOrig = (mode === 'restore' && plate._brushOrigCanvas)
-          ? plate._brushOrigCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, fullW, fullH) : null;
-        const fOut = new ImageData(new Uint8ClampedArray(fBase.data), fullW, fullH);
-        const fCov = new Float32Array(fullW * fullH);
-        const fStep = Math.max(1.5, Math.min(fullCoreR * 0.45, fullOuterR * 0.25));
-        let bMinX = fullW, bMinY = fullH, bMaxX = 0, bMaxY = 0;
-
-        for (let st = 0; st < recordedNormPts.length; st++) {
-          const [u0, v0] = st === 0 ? recordedNormPts[0] : recordedNormPts[st - 1];
-          const [u1, v1] = recordedNormPts[st];
-          const x0 = u0 * fullW, y0 = v0 * fullH, x1 = u1 * fullW, y1 = v1 * fullH;
-          const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / fStep));
-          for (let i = 0; i <= steps; i++) {
-            const t = i / steps;
-            const box = this.stampCoverageDab(fCov, fullW, fullH, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, fullCoreR, fullOuterR, strength, isFlow);
-            if (box) { bMinX = Math.min(bMinX, box.x0); bMinY = Math.min(bMinY, box.y0); bMaxX = Math.max(bMaxX, box.x1); bMaxY = Math.max(bMaxY, box.y1); }
-          }
-        }
-        if (bMaxX > bMinX && bMaxY > bMinY) {
-          this.applyBrushRegion(fBase, fOrig, fCov, fOut, fullW, fullH, bMinX, bMinY, bMaxX, bMaxY, mode, maskRgb);
-          fCtx.putImageData(fOut, 0, 0);
-        }
-      }
+      let preSnapCanvas, targetProxyCanvas, baseProxyData, origProxyData = null;
+      let maskRgb = [255, 45, 130];
 
       if (isMaskTarget) {
-        plate.garbageMask.canvas = finalCanvas;
-        this.reapplyActiveMaskEffect(plate);
+        const gm = this.ensurePlateGarbageMask(plate);
+        plate.showMask = true;
+        maskRgb = this.parseRgbTuple(gm.color || s.prefs.maskColor);
+        preSnapCanvas = document.createElement('canvas');
+        preSnapCanvas.width = gm.w; preSnapCanvas.height = gm.h;
+        preSnapCanvas.getContext('2d').drawImage(gm.canvas, 0, 0);
+        s._pushHistory(mode === 'erase-mask' ? 'Unprotect Mask' : 'Protect Mask', { plateId: plate.id, frozenMaskCanvas: preSnapCanvas });
+        if (!plate._liveMaskEl) s._renderAll();
+        targetProxyCanvas = document.createElement('canvas');
+        targetProxyCanvas.width = pw; targetProxyCanvas.height = ph;
+        const tCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
+        tCtx.drawImage(preSnapCanvas, 0, 0, pw, ph);
+        baseProxyData = tCtx.getImageData(0, 0, pw, ph);
       } else {
-        plate.img = finalCanvas;
-        plate.hasAlpha = true;
-        plate._lastHueOutputCanvas = null;
-        plate._alphaCache = null;
-        s._renderAll();
+        preSnapCanvas = document.createElement('canvas');
+        preSnapCanvas.width = fullW; preSnapCanvas.height = fullH;
+        preSnapCanvas.getContext('2d').drawImage(plate.img, 0, 0, fullW, fullH);
+        if (!plate._brushOrigCanvas) {
+          const oc = document.createElement('canvas');
+          oc.width = fullW; oc.height = fullH;
+          oc.getContext('2d').drawImage(base, 0, 0, fullW, fullH);
+          plate._brushOrigCanvas = oc;
+        }
+        const histLabel = mode === 'restore' ? 'Restore Brush' : (mode === 'smooth' ? 'Smooth Edges' : (mode === 'defringe' ? 'Defringe Halos' : 'Soft Alpha Brush'));
+        s._pushHistory(histLabel, { plateId: plate.id, frozenImg: preSnapCanvas });
+        targetProxyCanvas = document.createElement('canvas');
+        targetProxyCanvas.width = pw; targetProxyCanvas.height = ph;
+        const tCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
+        tCtx.drawImage(preSnapCanvas, 0, 0, pw, ph);
+        baseProxyData = tCtx.getImageData(0, 0, pw, ph);
+        if (mode === 'restore') {
+          const ocProxy = document.createElement('canvas');
+          ocProxy.width = pw; ocProxy.height = ph;
+          const ocCtx = ocProxy.getContext('2d', { willReadFrequently: true });
+          ocCtx.drawImage(plate._brushOrigCanvas, 0, 0, pw, ph);
+          origProxyData = ocCtx.getImageData(0, 0, pw, ph);
+        }
       }
-    };
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }
+      const workProxyImgData = new ImageData(new Uint8ClampedArray(baseProxyData.data), pw, ph);
+      const workProxyCtx = targetProxyCanvas.getContext('2d', { willReadFrequently: true });
+      const covProxy = new Float32Array(pw * ph);
 
+      let liveEl = isMaskTarget ? plate._liveMaskEl : plate._liveMediaEl;
+      if (!(liveEl instanceof HTMLCanvasElement)) {
+        liveEl = document.createElement('canvas');
+        liveEl.className = isMaskTarget ? 'qms-plate-mask-overlay' : 'qms-plate-media';
+        if (plate._liveMediaEl?.parentElement) {
+          if (isMaskTarget && plate._liveMaskEl) plate._liveMaskEl.parentElement.replaceChild(liveEl, plate._liveMaskEl);
+          else if (!isMaskTarget) plate._liveMediaEl.parentElement.replaceChild(liveEl, plate._liveMediaEl);
+        }
+        if (isMaskTarget) plate._liveMaskEl = liveEl;
+        else plate._liveMediaEl = liveEl;
+      }
+      liveEl.width = pw; liveEl.height = ph;
+      const liveCtx = liveEl.getContext('2d');
+      liveCtx.putImageData(workProxyImgData, 0, 0);
+
+      const liveEffect = this._createLiveMaskEffectContext(plate, isMaskTarget, fullW, fullH, pw, ph, workProxyImgData);
+      let effectRaf = null;
+
+      const recordedNormPts = [];
+      const stampSegment = (u0, v0, u1, v1, pressureScale = 1.0) => {
+        const x0 = u0 * pw, y0 = v0 * ph, x1 = u1 * pw, y1 = v1 * ph;
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / stepFrac));
+        const dabStr = Math.max(0.05, Math.min(1, strength * pressureScale));
+        let minX = pw, minY = ph, maxX = 0, maxY = 0;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const box = this.stampCoverageDab(covProxy, pw, ph, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, pCoreR, pOuterR, dabStr, isFlow);
+          if (box) { minX = Math.min(minX, box.x0); minY = Math.min(minY, box.y0); maxX = Math.max(maxX, box.x1); maxY = Math.max(maxY, box.y1); }
+        }
+        if (maxX > minX && maxY > minY) {
+          this.applyBrushRegion(baseProxyData, origProxyData, covProxy, workProxyImgData, pw, ph, minX, minY, maxX, maxY, mode, maskRgb);
+          workProxyCtx.putImageData(workProxyImgData, 0, 0, minX, minY, maxX - minX, maxY - minY);
+          liveCtx.drawImage(targetProxyCanvas, minX, minY, maxX - minX, maxY - minY, minX, minY, maxX - minX, maxY - minY);
+          if (liveEffect && !effectRaf) effectRaf = requestAnimationFrame(() => { effectRaf = null; liveEffect.render(); });
+        }
+      };
+
+      const startNorm = toNormPt(e);
+      const startP = getPressureScale(e);
+      if (e.shiftKey && this._lastBrushPlateId === plate.id && this._lastBrushEndNorm) {
+        recordedNormPts.push({ pt: this._lastBrushEndNorm, p: startP }, { pt: startNorm, p: startP });
+        stampSegment(this._lastBrushEndNorm[0], this._lastBrushEndNorm[1], startNorm[0], startNorm[1], startP);
+      } else {
+        recordedNormPts.push({ pt: startNorm, p: startP });
+        stampSegment(startNorm[0], startNorm[1], startNorm[0], startNorm[1], startP);
+      }
+
+      let prevNorm = startNorm;
+      this.updateBrushReticle(e);
+
+      s.trackPointerDrag(e, {
+        onMove: (ev) => {
+          s._lastMouseEvt = ev;
+          this.updateBrushReticle(ev);
+          const curNorm = toNormPt(ev);
+          const pScale = getPressureScale(ev);
+          recordedNormPts.push({ pt: curNorm, p: pScale });
+          stampSegment(prevNorm[0], prevNorm[1], curNorm[0], curNorm[1], pScale);
+          prevNorm = curNorm;
+        },
+        onUp: () => {
+          if (effectRaf) { cancelAnimationFrame(effectRaf); effectRaf = null; }
+          this._lastBrushPlateId = plate.id;
+          this._lastBrushEndNorm = prevNorm;
+
+          let finalCanvas;
+          if (proxyScale >= 0.999) {
+            finalCanvas = targetProxyCanvas;
+          } else {
+            finalCanvas = document.createElement('canvas');
+            finalCanvas.width = fullW; finalCanvas.height = fullH;
+            const fCtx = finalCanvas.getContext('2d', { willReadFrequently: true });
+            fCtx.drawImage(preSnapCanvas, 0, 0, fullW, fullH);
+            const fBase = fCtx.getImageData(0, 0, fullW, fullH);
+            const fOrig = (mode === 'restore' && plate._brushOrigCanvas)
+              ? plate._brushOrigCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, fullW, fullH) : null;
+            const fOut = new ImageData(new Uint8ClampedArray(fBase.data), fullW, fullH);
+            const fCov = new Float32Array(fullW * fullH);
+            const fStep = Math.max(1.5, Math.min(fullCoreR * 0.45, fullOuterR * 0.25));
+            let bMinX = fullW, bMinY = fullH, bMaxX = 0, bMaxY = 0;
+
+            for (let st = 0; st < recordedNormPts.length; st++) {
+              const prevRec = st === 0 ? recordedNormPts[0] : recordedNormPts[st - 1];
+              const curRec = recordedNormPts[st];
+              const [u0, v0] = prevRec.pt, [u1, v1] = curRec.pt;
+              const dabStr = Math.max(0.05, Math.min(1, strength * curRec.p));
+              const x0 = u0 * fullW, y0 = v0 * fullH, x1 = u1 * fullW, y1 = v1 * fullH;
+              const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / fStep));
+              for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const box = this.stampCoverageDab(fCov, fullW, fullH, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, fullCoreR, fullOuterR, dabStr, isFlow);
+                if (box) { bMinX = Math.min(bMinX, box.x0); bMinY = Math.min(bMinY, box.y0); bMaxX = Math.max(bMaxX, box.x1); bMaxY = Math.max(bMaxY, box.y1); }
+              }
+            }
+            if (bMaxX > bMinX && bMaxY > bMinY) {
+              this.applyBrushRegion(fBase, fOrig, fCov, fOut, fullW, fullH, bMinX, bMinY, bMaxX, bMaxY, mode, maskRgb);
+              fCtx.putImageData(fOut, 0, 0);
+            }
+          }
+
+          if (isMaskTarget) {
+            plate.garbageMask.canvas = finalCanvas;
+            this.reapplyActiveMaskEffect(plate);
+          } else {
+            plate.img = finalCanvas;
+            plate.hasAlpha = true;
+            plate._lastHueOutputCanvas = null;
+            plate._alphaCache = null;
+            s._renderAll();
+          }
+          s.sessionStore?.scheduleSave();
+        },
+        onCancel: () => {
+          if (effectRaf) { cancelAnimationFrame(effectRaf); effectRaf = null; }
+          s.undo();
+          if (s.redoHistory.length) {
+            s.redoHistory.pop();
+            s._syncHistoryButtons();
+          }
+        }
+      });
+    }
   _createLiveMaskEffectContext(plate, isMaskTarget, fullW, fullH, pw, ph, workProxyImgData) {
     const kind = (isMaskTarget && plate._hueBaseData && plate._lastHueOutputCanvas && plate.img === plate._lastHueOutputCanvas)
       ? (plate.recolorInfo ? 'recolor' : (plate.removeInfo?.mode === 'rgb' && plate.removeInfo.seedRgb ? 'removeRgb' : (plate.hueInfo ? 'hue' : null)))
@@ -1341,36 +1361,35 @@ class MinimalStudioMatting {
   }
 
   showDropOnPlateChoice(targetPlate, droppedImg, vpX, vpY, showAddSeparate = true) {
-    const s = this.studio;
-    s._closePopover();
-    const dw = droppedImg.naturalWidth || droppedImg.width, dh = droppedImg.naturalHeight || droppedImg.height;
-    const base = targetPlate.originalImg || targetPlate.img;
-    const baseSrc = (base instanceof HTMLCanvasElement) ? base.toDataURL() : base.src;
-    const dropSrc = (droppedImg instanceof HTMLCanvasElement) ? droppedImg.toDataURL() : droppedImg.src;
+      const s = this.studio;
+      s._closePopover();
+      const dw = droppedImg.naturalWidth || droppedImg.width, dh = droppedImg.naturalHeight || droppedImg.height;
+      const base = targetPlate.originalImg || targetPlate.img;
+      const baseSrc = (base instanceof HTMLCanvasElement) ? base.toDataURL() : base.src;
+      const dropSrc = (droppedImg instanceof HTMLCanvasElement) ? droppedImg.toDataURL() : droppedImg.src;
 
-    const card = makeElement('div', { className: 'qms-popover qms-drop-choice-card', onmousedown: (e) => e.stopPropagation() }, [
-      makeElement('div', { className: 'qms-pop-title' }, `Same Size Image (${dw}×${dh})`),
-      makeElement('div', { className: 'qms-drop-pair-preview' }, [
-        makeElement('img', { src: baseSrc, className: 'qms-pop-thumb' }),
-        makeElement('span', { style: { color: '#00f2fe', fontWeight: '800', fontSize: '13px' } }, '+'),
-        makeElement('img', { src: dropSrc, className: 'qms-pop-thumb' })
-      ]),
-      makeElement('button', { className: 'qms-btn primary', style: { justifyContent: 'center', width: '100%', padding: '7px 10px' }, onclick: () => { s._closePopover(); s.selectPlate(targetPlate); this.applyDualKnockout(targetPlate, droppedImg); } }, '🪄 Strip Background (2-BG Diff)'),
-      makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '7px 10px', color: '#f472b6', borderColor: 'rgba(244, 114, 182, 0.5)' }, onclick: () => { s._closePopover(); s.selectPlate(targetPlate); this.startGarbageMaskFlow(targetPlate, droppedImg); } }, '🎭 Attach as Garbage Mask'),
-      showAddSeparate ? makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '6px 10px' }, onclick: () => { s._closePopover(); s.addImagePlate(droppedImg); } }, '🖼️ Add as Separate Image') : null,
-      makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '4px 8px', fontSize: '10.5px', color: '#94a3b8' }, onclick: () => s._closePopover() }, 'Cancel')
-    ].filter(Boolean));
+      const card = makeElement('div', { className: 'qms-popover qms-drop-choice-card', onmousedown: (e) => e.stopPropagation() }, [
+        makeElement('div', { className: 'qms-pop-title' }, `Same Size Image (${dw}×${dh})`),
+        makeElement('div', { className: 'qms-drop-pair-preview' }, [
+          makeElement('img', { src: baseSrc, className: 'qms-pop-thumb' }),
+          makeElement('span', { style: { color: '#00f2fe', fontWeight: '800', fontSize: '13px' } }, '+'),
+          makeElement('img', { src: dropSrc, className: 'qms-pop-thumb' })
+        ]),
+        makeElement('button', { className: 'qms-btn primary', style: { justifyContent: 'center', width: '100%', padding: '7px 10px' }, onclick: () => { s._closePopover(); s.selectPlate(targetPlate); this.applyDualKnockout(targetPlate, droppedImg); } }, '🪄 Strip Background (2-BG Diff)'),
+        makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '7px 10px', color: '#f472b6', borderColor: 'rgba(244, 114, 182, 0.5)' }, onclick: () => { s._closePopover(); s.selectPlate(targetPlate); this.startGarbageMaskFlow(targetPlate, droppedImg); } }, '🎭 Attach as Garbage Mask'),
+        showAddSeparate ? makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '6px 10px' }, onclick: () => { s._closePopover(); s.addImagePlate(droppedImg); } }, '🖼️ Add as Separate Image') : null,
+        makeElement('button', { className: 'qms-btn', style: { justifyContent: 'center', width: '100%', padding: '4px 8px', fontSize: '10.5px', color: '#94a3b8' }, onclick: () => s._closePopover() }, 'Cancel')
+      ].filter(Boolean));
 
-    s.viewport.appendChild(card);
-    s._activePopover = card;
-    const vpW = s.viewport.clientWidth || 800, vpH = s.viewport.clientHeight || 500;
-    const cw = card.offsetWidth || 280, ch = card.offsetHeight || 235;
-    card.style.left = `${Math.round(Math.max(12, Math.min(vpW - cw - 12, vpX - cw / 2)))}px`;
-    card.style.top = `${Math.round(Math.max(12, Math.min(vpH - ch - 12, vpY - ch / 2)))}px`;
-    s._onPopOutside = (ev) => { if (s._activePopover && !s._activePopover.contains(ev.target)) s._closePopover(); };
-    setTimeout(() => window.addEventListener('mousedown', s._onPopOutside), 20);
-  }
-
+      s.viewport.appendChild(card);
+      s._activePopover = card;
+      const vpW = s.viewport.clientWidth || 800, vpH = s.viewport.clientHeight || 500;
+      const cw = card.offsetWidth || 280, ch = card.offsetHeight || 235;
+      card.style.left = `${Math.round(Math.max(12, Math.min(vpW - cw - 12, vpX - cw / 2)))}px`;
+      card.style.top = `${Math.round(Math.max(12, Math.min(vpH - ch - 12, vpY - ch / 2)))}px`;
+      s._onPopOutside = (ev) => { if (s._activePopover && !s._activePopover.contains(ev.target)) s._closePopover(); };
+      setTimeout(() => window.addEventListener('pointerdown', s._onPopOutside), 20);
+    }
   startGarbageMaskFlow(plate, maskImg) {
     const s = this.studio;
     if (!plate || !maskImg) return;

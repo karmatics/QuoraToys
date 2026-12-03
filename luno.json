@@ -13,6 +13,7 @@
     "js/StudioGeometry.js",
     "js/StereogramEngine.js",
     "js/StudioKeyRouter.js",
+    "js/StudioSessionStore.js",
     "js/MinimalStudioMatting.js",
     "js/MinimalStudioVector.js",
     "js/MinimalStudioLayersExport.js",

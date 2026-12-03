@@ -166,142 +166,154 @@ class StudioGeometry {
     };
   }
 
-  static beziersToVertices(beziers, cuspVertexIndices = []) {
-      if (!beziers || beziers.length === 0) return [];
-      const n = beziers.length;
-      const cuspSet = new Set(cuspVertexIndices || []);
-      const vertices = [];
+  static beziersToVertices(beziers, cuspVertexIndices = [], isClosed = false) {
+        if (!beziers || beziers.length === 0) return [];
+        const n = beziers.length;
+        const closed = Boolean(isClosed && n >= 2);
+        const cuspSet = new Set(cuspVertexIndices || []);
+        const vertices = [];
 
-      const makeVert = (pt) => {
-        if (typeof BezierVertex !== 'undefined') return new BezierVertex(pt);
-        return {
-          point: pt.slice(),
-          controlPoints: [pt.slice(), pt.slice()],
-          tangents: [null, null],
-          curvature: 1,
-          balance: 1,
-          pointType: 'click',
-          isTentative: false,
-          isCusp: false,
-          isExplicitTangent: false,
-          cuspInAngleOffset: 0,
-          cuspOutAngleOffset: 0
+        const makeVert = (pt) => {
+          if (typeof BezierVertex !== 'undefined') return new BezierVertex(pt);
+          return {
+            point: pt.slice(),
+            controlPoints: [pt.slice(), pt.slice()],
+            tangents: [null, null],
+            curvature: 1,
+            balance: 1,
+            pointType: 'click',
+            isTentative: false,
+            isCusp: false,
+            isExplicitTangent: false,
+            cuspInAngleOffset: 0,
+            cuspOutAngleOffset: 0
+          };
         };
-      };
 
-      for (let i = 0; i <= n; i++) {
-        const pt = (i < n) ? beziers[i][0].slice(0, 2) : beziers[n - 1][3].slice(0, 2);
-        const v = makeVert(pt);
-        v.controlPoints[0] = (i > 0) ? beziers[i - 1][2].slice(0, 2) : pt.slice(0, 2);
-        v.controlPoints[1] = (i < n) ? beziers[i][1].slice(0, 2) : pt.slice(0, 2);
-        v.isExplicitTangent = false;
-        v.isCusp = cuspSet.has(i);
-        v.cuspInAngleOffset = 0;
-        v.cuspOutAngleOffset = 0;
-        vertices.push(v);
-      }
-
-      const savedHandles = [];
-      for (let i = 0; i <= n; i++) {
-        const v = vertices[i];
-        const prevV = vertices[i - 1];
-        const nextV = vertices[i + 1];
-
-        const dPrev = prevV ? Math.hypot(v.point[0] - prevV.point[0], v.point[1] - prevV.point[1]) : 0;
-        const dNext = nextV ? Math.hypot(nextV.point[0] - v.point[0], nextV.point[1] - v.point[1]) : 0;
-        const lIn = prevV ? Math.hypot(v.controlPoints[0][0] - v.point[0], v.controlPoints[0][1] - v.point[1]) : 0;
-        const lOut = nextV ? Math.hypot(v.controlPoints[1][0] - v.point[0], v.controlPoints[1][1] - v.point[1]) : 0;
-
-        const sIn = (dPrev > 1e-4) ? (3 * lIn / dPrev) : 1.0;
-        const sOut = (dNext > 1e-4) ? (3 * lOut / dNext) : 1.0;
-
-        if (prevV && nextV) {
-          const sumS = sIn + sOut;
-          v.curvature = Math.max(0.25, Math.min(2.5, sumS / 2));
-          v.balance = sumS > 1e-4 ? Math.max(0.15, Math.min(1.85, (2 * sIn) / sumS)) : 1.0;
-        } else if (nextV) {
-          v.curvature = Math.max(0.25, Math.min(2.5, sOut));
-          v.balance = 1.0;
-        } else if (prevV) {
-          v.curvature = Math.max(0.25, Math.min(2.5, sIn));
-          v.balance = 1.0;
+        const vCount = closed ? n : n + 1;
+        for (let i = 0; i < vCount; i++) {
+          const pt = (i < n) ? beziers[i][0].slice(0, 2) : beziers[n - 1][3].slice(0, 2);
+          const v = makeVert(pt);
+          if (closed) {
+            v.controlPoints[0] = beziers[(i - 1 + n) % n][2].slice(0, 2);
+            v.controlPoints[1] = beziers[i][1].slice(0, 2);
+          } else {
+            v.controlPoints[0] = (i > 0) ? beziers[i - 1][2].slice(0, 2) : pt.slice(0, 2);
+            v.controlPoints[1] = (i < n) ? beziers[i][1].slice(0, 2) : pt.slice(0, 2);
+          }
+          v.isExplicitTangent = false;
+          v.isCusp = cuspSet.has(i);
+          v.cuspInAngleOffset = 0;
+          v.cuspOutAngleOffset = 0;
+          vertices.push(v);
         }
 
-        let actualTangent = null;
-        if (nextV && lOut > 1e-4) {
-          actualTangent = [(v.controlPoints[1][0] - v.point[0]) / lOut, (v.controlPoints[1][1] - v.point[1]) / lOut];
-        } else if (prevV && lIn > 1e-4) {
-          actualTangent = [(v.point[0] - v.controlPoints[0][0]) / lIn, (v.point[1] - v.controlPoints[0][1]) / lIn];
+        const savedHandles = [];
+        for (let i = 0; i < vCount; i++) {
+          const v = vertices[i];
+          const prevV = closed ? vertices[(i - 1 + vCount) % vCount] : vertices[i - 1];
+          const nextV = closed ? vertices[(i + 1) % vCount] : vertices[i + 1];
+
+          const dPrev = prevV ? Math.hypot(v.point[0] - prevV.point[0], v.point[1] - prevV.point[1]) : 0;
+          const dNext = nextV ? Math.hypot(nextV.point[0] - v.point[0], nextV.point[1] - v.point[1]) : 0;
+          const lIn = prevV ? Math.hypot(v.controlPoints[0][0] - v.point[0], v.controlPoints[0][1] - v.point[1]) : 0;
+          const lOut = nextV ? Math.hypot(v.controlPoints[1][0] - v.point[0], v.controlPoints[1][1] - v.point[1]) : 0;
+
+          const sIn = (dPrev > 1e-4) ? (3 * lIn / dPrev) : 1.0;
+          const sOut = (dNext > 1e-4) ? (3 * lOut / dNext) : 1.0;
+
+          if (prevV && nextV) {
+            const sumS = sIn + sOut;
+            v.curvature = Math.max(0.25, Math.min(2.5, sumS / 2));
+            v.balance = sumS > 1e-4 ? Math.max(0.15, Math.min(1.85, (2 * sIn) / sumS)) : 1.0;
+          } else if (nextV) {
+            v.curvature = Math.max(0.25, Math.min(2.5, sOut));
+            v.balance = 1.0;
+          } else if (prevV) {
+            v.curvature = Math.max(0.25, Math.min(2.5, sIn));
+            v.balance = 1.0;
+          }
+
+          let actualTangent = null;
+          if (nextV && lOut > 1e-4) {
+            actualTangent = [(v.controlPoints[1][0] - v.point[0]) / lOut, (v.controlPoints[1][1] - v.point[1]) / lOut];
+          } else if (prevV && lIn > 1e-4) {
+            actualTangent = [(v.point[0] - v.controlPoints[0][0]) / lIn, (v.point[1] - v.controlPoints[0][1]) / lIn];
+          }
+
+          const actualInDir = (prevV && lIn > 1e-4)
+            ? [(v.controlPoints[0][0] - v.point[0]) / lIn, (v.controlPoints[0][1] - v.point[1]) / lIn]
+            : null;
+          const actualOutDir = (nextV && lOut > 1e-4)
+            ? [(v.controlPoints[1][0] - v.point[0]) / lOut, (v.controlPoints[1][1] - v.point[1]) / lOut]
+            : null;
+
+          savedHandles.push({
+            cp0: v.controlPoints[0].slice(),
+            cp1: v.controlPoints[1].slice(),
+            actualTangent,
+            actualInDir,
+            actualOutDir
+          });
         }
 
-        const actualInDir = (prevV && lIn > 1e-4)
-          ? [(v.controlPoints[0][0] - v.point[0]) / lIn, (v.controlPoints[0][1] - v.point[1]) / lIn]
-          : null;
-        const actualOutDir = (nextV && lOut > 1e-4)
-          ? [(v.controlPoints[1][0] - v.point[0]) / lOut, (v.controlPoints[1][1] - v.point[1]) / lOut]
-          : null;
-
-        savedHandles.push({
-          cp0: v.controlPoints[0].slice(),
-          cp1: v.controlPoints[1].slice(),
-          actualTangent,
-          actualInDir,
-          actualOutDir
-        });
-      }
-
-      if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
-        UpdateControlPoints.computeNaturalBaselines(vertices, 8);
-      }
-
-      const signedAngle = (a, b) => {
-        const cross = a[0] * b[1] - a[1] * b[0];
-        const dot = a[0] * b[0] + a[1] * b[1];
-        const ang = Math.atan2(cross, dot);
-        return Math.abs(ang) < 0.01 ? 0 : ang;
-      };
-
-      for (let i = 0; i <= n; i++) {
-        const v = vertices[i];
-        const saved = savedHandles[i];
-
-        if (v.isCusp) {
-          const natIn = v._naturalInTangent || [-1, 0];
-          const natOut = v._naturalOutTangent || [1, 0];
-          v.cuspInAngleOffset = saved.actualInDir ? signedAngle(natIn, saved.actualInDir) : 0;
-          v.cuspOutAngleOffset = saved.actualOutDir ? signedAngle(natOut, saved.actualOutDir) : 0;
-          v.tangentAngleOffset = 0;
-        } else {
-          const naturalTangent = v._naturalTangent || [1, 0];
-          v.tangentAngleOffset = (saved.actualTangent && naturalTangent)
-            ? signedAngle(naturalTangent, saved.actualTangent)
-            : 0;
+        if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
+          UpdateControlPoints.computeNaturalBaselines(vertices, 8, closed);
         }
 
-        v.controlPoints = [saved.cp0, saved.cp1];
-        v.isExplicitTangent = false;
+        const signedAngle = (a, b) => {
+          const cross = a[0] * b[1] - a[1] * b[0];
+          const dot = a[0] * b[0] + a[1] * b[1];
+          const ang = Math.atan2(cross, dot);
+          return Math.abs(ang) < 0.01 ? 0 : ang;
+        };
+
+        for (let i = 0; i < vCount; i++) {
+          const v = vertices[i];
+          const saved = savedHandles[i];
+
+          if (v.isCusp) {
+            const natIn = v._naturalInTangent || [-1, 0];
+            const natOut = v._naturalOutTangent || [1, 0];
+            v.cuspInAngleOffset = saved.actualInDir ? signedAngle(natIn, saved.actualInDir) : 0;
+            v.cuspOutAngleOffset = saved.actualOutDir ? signedAngle(natOut, saved.actualOutDir) : 0;
+            v.tangentAngleOffset = 0;
+          } else {
+            const naturalTangent = v._naturalTangent || [1, 0];
+            v.tangentAngleOffset = (saved.actualTangent && naturalTangent)
+              ? signedAngle(naturalTangent, saved.actualTangent)
+              : 0;
+          }
+
+          v.controlPoints = [saved.cp0, saved.cp1];
+          v.isExplicitTangent = false;
+        }
+
+        return vertices;
       }
 
-      return vertices;
-    }
-  static verticesToBeziers(vertices) {
-    if (!vertices || vertices.length < 2) return [];
-    if (typeof UpdateControlPoints !== 'undefined') {
-      UpdateControlPoints.run(vertices, 6);
-    }
+  static verticesToBeziers(vertices, isClosed = false) {
+      if (!vertices || vertices.length < 2) return [];
+      const n = vertices.length;
+      const closed = Boolean(isClosed && n >= 2);
+      if (typeof UpdateControlPoints !== 'undefined') {
+        UpdateControlPoints.run(vertices, 6, closed);
+      }
 
-    const beziers = [];
-    for (let i = 0; i < vertices.length - 1; i++) {
-      beziers.push([
-        [vertices[i].point[0], vertices[i].point[1]],
-        [vertices[i].controlPoints[1][0], vertices[i].controlPoints[1][1]],
-        [vertices[i + 1].controlPoints[0][0], vertices[i + 1].controlPoints[0][1]],
-        [vertices[i + 1].point[0], vertices[i + 1].point[1]]
-      ]);
+      const beziers = [];
+      const segCount = closed ? n : n - 1;
+      for (let i = 0; i < segCount; i++) {
+        const a = vertices[i];
+        const b = vertices[(i + 1) % n];
+        beziers.push([
+          [a.point[0], a.point[1]],
+          [a.controlPoints[1][0], a.controlPoints[1][1]],
+          [b.controlPoints[0][0], b.controlPoints[0][1]],
+          [b.point[0], b.point[1]]
+        ]);
+      }
+      return beziers;
     }
-    return beziers;
-  }
-
   static computeCurveExitVector(beziers, knotIdx) {
     if (!beziers || beziers.length === 0) return [1, 0];
     const n = beziers.length;
@@ -341,26 +353,36 @@ class StudioGeometry {
   }
 
   static findNearestCurveHit(annotations, mousePt, maxDist = 28) {
-    let nearest = null;
-    let minDist = maxDist;
+      let nearest = null;
+      let minDist = maxDist;
 
-    (annotations || []).forEach(ann => {
-      if (ann.type === 'curve' && ann.beziers) {
-        ann.beziers.forEach((seg, segIdx) => {
-          for (let t = 0; t <= 1.0001; t += 0.05) {
-            const q = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
-            const d = Math.hypot(q[0] - mousePt[0], q[1] - mousePt[1]);
-            if (d < minDist) {
-              minDist = d;
-              nearest = { ann, segIdx, t: Math.min(1, t), pt: q, dist: d };
+      (annotations || []).forEach(ann => {
+        if (ann.type === 'curve' && ann.beziers) {
+          ann.beziers.forEach((seg, segIdx) => {
+            const chord = Math.hypot(seg[3][0] - seg[0][0], seg[3][1] - seg[0][1]) +
+                          Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) * 0.5;
+            const steps = Math.max(20, Math.min(80, Math.ceil(chord / 10)));
+            let prevQ = StudioGeometry.evalCubicBezier(seg, 0);
+            for (let s = 1; s <= steps; s++) {
+              const t = s / steps;
+              const q = StudioGeometry.evalCubicBezier(seg, t);
+              const d = StudioGeometry.distToSegment(mousePt, prevQ, q);
+              if (d < minDist) {
+                minDist = d;
+                const segDx = q[0] - prevQ[0];
+                const segDy = q[1] - prevQ[1];
+                const segL2 = segDx * segDx + segDy * segDy;
+                const u = segL2 > 1e-6 ? StudioGeometry.clamp(((mousePt[0] - prevQ[0]) * segDx + (mousePt[1] - prevQ[1]) * segDy) / segL2, 0, 1) : 0.5;
+                const projPt = [prevQ[0] + segDx * u, prevQ[1] + segDy * u];
+                nearest = { ann, segIdx, t: ((s - 1 + u) / steps), pt: projPt, dist: d };
+              }
+              prevQ = q;
             }
-          }
-        });
-      }
-    });
-    return nearest;
-  }
-
+          });
+        }
+      });
+      return nearest;
+    }
   static hitTestImagePlate(placedImages, pt) {
     if (!placedImages || placedImages.length === 0) return null;
     for (let i = placedImages.length - 1; i >= 0; i--) {
