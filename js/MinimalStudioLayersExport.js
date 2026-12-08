@@ -201,61 +201,61 @@ class MinimalStudioLayersExport {
   }
 
   openPointContextMenu(pt, e) {
-    const s = this.studio;
-    document.getElementById('qms-knot-menu')?.remove();
-    const hits = s._findHitsAtPoint(pt);
-    const curSelId = s.selectedAnnId || s.selectedId;
-    const curSelEntry = curSelId ? s.zOrder.find(z => z.id === curSelId) : null;
-    if (hits.length === 0 && !curSelEntry) return;
+      const s = this.studio;
+      const host = s.getPopupHost ? s.getPopupHost() : document.body;
+      host.querySelector?.('#qms-knot-menu')?.remove();
+      const hits = s._findHitsAtPoint(pt);
+      const curSelId = s.selectedAnnId || s.selectedId;
+      const curSelEntry = curSelId ? s.zOrder.find(z => z.id === curSelId) : null;
+      if (hits.length === 0 && !curSelEntry) return;
 
-    const menu = makeElement('div', {
-      id: 'qms-knot-menu',
-      className: 'qms-knot-menu',
-      style: { top: `${Math.min(window.innerHeight - 260, e.clientY + 4)}px`, left: `${Math.min(window.innerWidth - 230, e.clientX + 4)}px`, minWidth: '215px' },
-      onmousedown: (ev) => ev.stopPropagation()
-    });
-    if (hits.length > 1) {
-      menu.appendChild(makeElement('button', {
-        className: 'qms-btn',
-        style: { border: 'none', justifyContent: 'flex-start', width: '100%', color: '#00f2fe' },
-        onclick: () => { menu.remove(); this.openDepthFan(hits.filter(h => h.kind === 'ann' || h.opaque), e); }
-      }, `🌀 Depth Fan (${hits.length} layers)`));
-    }
-    if (hits.length > 0) {
-      menu.appendChild(makeElement('div', { style: { fontSize: '10px', color: '#00f2fe', fontWeight: '800', padding: '4px 8px', textTransform: 'uppercase' } }, hits.length > 1 ? `Pick Under Cursor (${hits.length})` : 'Target Under Cursor'));
-      hits.forEach((h) => {
-        const name = h.kind === 'plate' ? `🖼️ Image (${h.item.width}×${h.item.height})${h.opaque ? '' : ' [clear]'}` : (h.item.type === 'text_badge' ? `💬 "${(h.item.text || '').slice(0, 16)}"` : (h.item.isClosed ? '○ Highlight Ring' : '➔ Curve'));
+      const menu = makeElement('div', {
+        id: 'qms-knot-menu',
+        className: 'qms-knot-menu',
+        style: { top: `${Math.min(window.innerHeight - 260, e.clientY + 4)}px`, left: `${Math.min(window.innerWidth - 230, e.clientX + 4)}px`, minWidth: '215px' },
+        onmousedown: (ev) => ev.stopPropagation()
+      });
+      if (hits.length > 1) {
         menu.appendChild(makeElement('button', {
-          className: `qms-btn ${h.id === curSelId ? 'active' : ''}`,
-          style: { border: 'none', justifyContent: 'space-between', width: '100%' },
-          onclick: () => { menu.remove(); if (h.kind === 'plate') { s.selectedId = h.id; s.selectedAnnId = null; } else { s.selectedAnnId = h.id; s.selectedId = null; } s._renderAll(); }
-        }, [makeElement('span', {}, name), makeElement('span', { style: { fontSize: '9.5px', color: '#94a3b8' } }, `L${h.zIdx + 1}`)]));
-      });
-    }
-
-    const targetEntry = curSelEntry || (hits[0] ? { kind: hits[0].kind, id: hits[0].id } : null);
-    if (targetEntry) {
-      const zIdx = s.zOrder.findIndex(z => z.id === targetEntry.id);
-      const itemRef = targetEntry.kind === 'plate' ? s.plates.find(p => p.id === targetEntry.id) : s.annotations.find(a => a.id === targetEntry.id);
-      menu.appendChild(makeElement('div', { style: { borderTop: '1px solid rgba(255,255,255,0.1)', margin: '4px 0' } }));
-      const addAct = (lbl, disabled, fn) => menu.appendChild(makeElement('button', { className: 'qms-btn', disabled, style: { border: 'none', justifyContent: 'flex-start', width: '100%' }, onclick: () => { menu.remove(); fn(); } }, lbl));
-      addAct('⤒ Bring to Front', zIdx >= s.zOrder.length - 1, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 'front'));
-      addAct('▲ Move Forward', zIdx >= s.zOrder.length - 1, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 1));
-      addAct('▼ Move Backward', zIdx <= 0, () => this.moveElementZ(targetEntry.kind, targetEntry.id, -1));
-      addAct('⤓ Send to Back', zIdx <= 0, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 'back'));
-      if (itemRef) {
-        addAct(itemRef._hidden ? '👁️ Show Layer' : '🙈 Hide Layer', false, () => { s._pushHistory(itemRef._hidden ? 'Show Layer' : 'Hide Layer'); itemRef._hidden = !itemRef._hidden; s._renderAll(); });
+          className: 'qms-btn',
+          style: { border: 'none', justifyContent: 'flex-start', width: '100%', color: '#00f2fe' },
+          onclick: () => { menu.remove(); this.openDepthFan(hits.filter(h => h.kind === 'ann' || h.opaque), e); }
+        }, `🌀 Depth Fan (${hits.length} layers)`));
       }
-      addAct('🗑️ Delete', false, () => {
-        if (targetEntry.kind === 'plate') { s.selectedId = targetEntry.id; s._deleteSelectedPlate(); }
-        else { s.selectedAnnId = targetEntry.id; s.vector.deleteSelectedAnnotation(); }
-      });
-    }
-    document.body.appendChild(menu);
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 40);
-  }
+      if (hits.length > 0) {
+        menu.appendChild(makeElement('div', { style: { fontSize: '10px', color: '#00f2fe', fontWeight: '800', padding: '4px 8px', textTransform: 'uppercase' } }, hits.length > 1 ? `Pick Under Cursor (${hits.length})` : 'Target Under Cursor'));
+        hits.forEach((h) => {
+          const name = h.kind === 'plate' ? `🖼️ Image (${h.item.width}×${h.item.height})${h.opaque ? '' : ' [clear]'}` : (h.item.type === 'text_badge' ? `💬 "${(h.item.text || '').slice(0, 16)}"` : (h.item.isClosed ? '○ Highlight Ring' : '➔ Curve'));
+          menu.appendChild(makeElement('button', {
+            className: `qms-btn ${h.id === curSelId ? 'active' : ''}`,
+            style: { border: 'none', justifyContent: 'space-between', width: '100%' },
+            onclick: () => { menu.remove(); if (h.kind === 'plate') { s.selectedId = h.id; s.selectedAnnId = null; } else { s.selectedAnnId = h.id; s.selectedId = null; } s._renderAll(); }
+          }, [makeElement('span', {}, name), makeElement('span', { style: { fontSize: '9.5px', color: '#94a3b8' } }, `L${h.zIdx + 1}`)]));
+        });
+      }
 
+      const targetEntry = curSelEntry || (hits[0] ? { kind: hits[0].kind, id: hits[0].id } : null);
+      if (targetEntry) {
+        const zIdx = s.zOrder.findIndex(z => z.id === targetEntry.id);
+        const itemRef = targetEntry.kind === 'plate' ? s.plates.find(p => p.id === targetEntry.id) : s.annotations.find(a => a.id === targetEntry.id);
+        menu.appendChild(makeElement('div', { style: { borderTop: '1px solid rgba(255,255,255,0.1)', margin: '4px 0' } }));
+        const addAct = (lbl, disabled, fn) => menu.appendChild(makeElement('button', { className: 'qms-btn', disabled, style: { border: 'none', justifyContent: 'flex-start', width: '100%' }, onclick: () => { menu.remove(); fn(); } }, lbl));
+        addAct('⤒ Bring to Front', zIdx >= s.zOrder.length - 1, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 'front'));
+        addAct('▲ Move Forward', zIdx >= s.zOrder.length - 1, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 1));
+        addAct('▼ Move Backward', zIdx <= 0, () => this.moveElementZ(targetEntry.kind, targetEntry.id, -1));
+        addAct('⤓ Send to Back', zIdx <= 0, () => this.moveElementZ(targetEntry.kind, targetEntry.id, 'back'));
+        if (itemRef) {
+          addAct(itemRef._hidden ? '👁️ Show Layer' : '🙈 Hide Layer', false, () => { s._pushHistory(itemRef._hidden ? 'Show Layer' : 'Hide Layer'); itemRef._hidden = !itemRef._hidden; s._renderAll(); });
+        }
+        addAct('🗑️ Delete', false, () => {
+          if (targetEntry.kind === 'plate') { s.selectedId = targetEntry.id; s._deleteSelectedPlate(); }
+          else { s.selectedAnnId = targetEntry.id; s.vector.deleteSelectedAnnotation(); }
+        });
+      }
+      host.appendChild(menu);
+      const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
+      setTimeout(() => document.addEventListener('mousedown', close), 40);
+    }
   openLayersPopover() {
       const s = this.studio;
       if (this.layersPanelEl?.isConnected) { this.layersPanelEl.remove(); this.layersPanelEl = null; return; }
@@ -535,67 +535,11 @@ class MinimalStudioLayersExport {
           pill.style.top = `${Math.round(Math.max(10, Math.min(vpH - (pill.offsetHeight || 30) - 10, r.y * s.zoom + s.panY - (pill.offsetHeight || 30) - 8)))}px`;
         }
       }
-  async buildExportCanvas() {
-      const s = this.studio;
-      this.syncZOrder();
-      const visibleOrder = s.zOrder.filter(entry => {
-        const item = entry.kind === 'plate' ? s.plates.find(p => p.id === entry.id) : (s.annotations || []).find(a => a.id === entry.id);
-        return item && !item._hidden;
-      });
-      if (visibleOrder.length === 0) return null;
-      const visiblePlates = s.plates.filter(p => !p._hidden), visibleAnns = (s.annotations || []).filter(a => !a._hidden);
-      const activeRect = this.getActiveExportRect();
-      const hasCustomRect = Boolean(s.exportRect && s.exportRect.width > 10 && s.exportRect.height > 10);
-      if (!visibleAnns.length && !hasCustomRect && visiblePlates.length === 1 && s.previewBg === 'alpha') {
-        const p = visiblePlates[0], nw = p.img.naturalWidth || p.img.width || p.width, nh = p.img.naturalHeight || p.img.height || p.height;
-        const c = document.createElement('canvas'); c.width = nw; c.height = nh;
-        const ctx = c.getContext('2d');
-        if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(0, 0, nw, nh); }
-        ctx.drawImage(p.img, 0, 0, nw, nh);
-        return c;
+
+  async buildExportCanvas(options = {}) {
+        const res = await this.buildExportComposite(options);
+        return res ? res.canvas : null;
       }
-
-      const bounds = StudioGeometry.computeExportBounds(
-        { placedImages: visiblePlates, annotations: visibleAnns, exportRect: activeRect, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
-        (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
-      );
-      const scale = s.prefs.exportScale || 2, out = document.createElement('canvas');
-      out.width = Math.round(bounds.width * scale); out.height = Math.round(bounds.height * scale);
-      const ctx = out.getContext('2d'); ctx.scale(scale, scale);
-      if (s.previewBg === 'color') { ctx.fillStyle = s.previewColor || 'rgb(15, 23, 42)'; ctx.fillRect(0, 0, bounds.width, bounds.height); }
-
-      const plateById = new Map(visiblePlates.map(p => [p.id, p])), annById = new Map(visibleAnns.map(a => [a.id, a]));
-      const drawAnnBatch = async (anns) => {
-        if (!anns.length) return;
-        const svgBand = s.vector.createVectorBandSvg(anns, 1, false, 1);
-        svgBand.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-        svgBand.setAttribute('width', String(bounds.width)); svgBand.setAttribute('height', String(bounds.height));
-        svgBand.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
-        svgBand.removeAttribute('style');
-        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgBand)], { type: 'image/svg+xml;charset=utf-8' }));
-        await new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => { ctx.drawImage(img, 0, 0, bounds.width, bounds.height); URL.revokeObjectURL(url); resolve(); };
-          img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
-          img.src = url;
-        });
-      };
-
-      let pendingAnns = [];
-      for (const entry of visibleOrder) {
-        if (entry.kind === 'ann') { const a = annById.get(entry.id); if (a) pendingAnns.push(a); }
-        else if (entry.kind === 'plate') {
-          if (pendingAnns.length > 0) { await drawAnnBatch(pendingAnns); pendingAnns = []; }
-          const p = plateById.get(entry.id);
-          if (p) {
-            if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(p.x - bounds.x, p.y - bounds.y, p.width, p.height); }
-            ctx.drawImage(p.img, p.x - bounds.x, p.y - bounds.y, p.width, p.height);
-          }
-        }
-      }
-      if (pendingAnns.length > 0) await drawAnnBatch(pendingAnns);
-      return out;
-    }
   copySinglePlateToClipboard(plate, btn = null) {
     if (!plate?.img) return;
     const nw = plate.img.naturalWidth || plate.img.width || plate.width, nh = plate.img.naturalHeight || plate.img.height || plate.height;
@@ -777,6 +721,115 @@ class MinimalStudioLayersExport {
         pop.style.top = '10px';
       }
     }
+
+  async buildExportComposite(options = {}) {
+        const s = this.studio;
+        this.syncZOrder();
+        const visibleOrder = s.zOrder.filter(entry => {
+          const item = entry.kind === 'plate' ? s.plates.find(p => p.id === entry.id) : (s.annotations || []).find(a => a.id === entry.id);
+          return item && !item._hidden;
+        });
+        if (visibleOrder.length === 0) return null;
+        const visiblePlates = s.plates.filter(p => !p._hidden), visibleAnns = (s.annotations || []).filter(a => !a._hidden);
+        const activeRect = options.ignoreExportRect ? null : this.getActiveExportRect();
+        const hasCustomRect = Boolean(!options.ignoreExportRect && s.exportRect && s.exportRect.width > 10 && s.exportRect.height > 10);
+        const wantAlpha = Boolean(options.forceAlpha || s.previewBg === 'alpha');
+
+        if (!visibleAnns.length && !hasCustomRect && visiblePlates.length === 1 && wantAlpha) {
+          const p = visiblePlates[0], nw = p.img.naturalWidth || p.img.width || p.width, nh = p.img.naturalHeight || p.img.height || p.height;
+          const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+          const ctx = c.getContext('2d');
+          if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(0, 0, nw, nh); }
+          ctx.drawImage(p.img, 0, 0, nw, nh);
+          return { canvas: c, bounds: { x: p.x, y: p.y, width: p.width, height: p.height } };
+        }
+
+        const bounds = StudioGeometry.computeExportBounds(
+          { placedImages: visiblePlates, annotations: visibleAnns, exportRect: activeRect, fontSize: s.prefs.fontSize, fontFamily: s.prefs.fontFamily },
+          (t, fs, ff) => s.vector.measureTextBounds(t, fs, ff)
+        );
+        const scale = options.scale || s.prefs.exportScale || 2;
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(bounds.width * scale));
+        out.height = Math.max(1, Math.round(bounds.height * scale));
+        const ctx = out.getContext('2d'); ctx.scale(scale, scale);
+        if (!wantAlpha && s.previewBg === 'color') {
+          ctx.fillStyle = s.previewColor || 'rgb(15, 23, 42)';
+          ctx.fillRect(0, 0, bounds.width, bounds.height);
+        }
+
+        const plateById = new Map(visiblePlates.map(p => [p.id, p])), annById = new Map(visibleAnns.map(a => [a.id, a]));
+        const drawAnnBatch = async (anns) => {
+          if (!anns.length) return;
+          const svgBand = s.vector.createVectorBandSvg(anns, 1, false, 1);
+          svgBand.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          svgBand.setAttribute('width', String(bounds.width)); svgBand.setAttribute('height', String(bounds.height));
+          svgBand.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`);
+          svgBand.removeAttribute('style');
+          const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgBand)], { type: 'image/svg+xml;charset=utf-8' }));
+          await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => { ctx.drawImage(img, 0, 0, bounds.width, bounds.height); URL.revokeObjectURL(url); resolve(); };
+            img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+            img.src = url;
+          });
+        };
+
+        let pendingAnns = [];
+        for (const entry of visibleOrder) {
+          if (entry.kind === 'ann') { const a = annById.get(entry.id); if (a) pendingAnns.push(a); }
+          else if (entry.kind === 'plate') {
+            if (pendingAnns.length > 0) { await drawAnnBatch(pendingAnns); pendingAnns = []; }
+            const p = plateById.get(entry.id);
+            if (p) {
+              if (p.backdropFill && !p._lastHueOutputCanvas) { ctx.fillStyle = p.backdropFill; ctx.fillRect(p.x - bounds.x, p.y - bounds.y, p.width, p.height); }
+              ctx.drawImage(p.img, p.x - bounds.x, p.y - bounds.y, p.width, p.height);
+            }
+          }
+        }
+        if (pendingAnns.length > 0) await drawAnnBatch(pendingAnns);
+        return { canvas: out, bounds };
+      }
+
+  async flattenCompositeToPlate() {
+        const s = this.studio;
+        if (s._commitActiveTextEditor) s._commitActiveTextEditor();
+        s._closePopover();
+
+        const res = await this.buildExportComposite({ forceAlpha: true });
+        if (!res || !res.canvas) {
+          s.showToast('Add an image or draw a curve first before flattening');
+          return null;
+        }
+
+        s._pushHistory('Flatten to Image Plate');
+        s.plates.forEach(p => { if (!p._hidden) p._hidden = true; });
+        (s.annotations || []).forEach(a => { if (!a._hidden) a._hidden = true; });
+
+        const { canvas, bounds } = res;
+        const plate = {
+          id: 'plate_baked_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          img: canvas,
+          originalImg: canvas,
+          x: Math.round(bounds.x),
+          y: Math.round(bounds.y),
+          width: Math.max(20, Math.round(bounds.width)),
+          height: Math.max(20, Math.round(bounds.height)),
+          aspect: Math.max(20, Math.round(bounds.width)) / Math.max(1, Math.round(bounds.height)),
+          hasAlpha: true,
+          showMask: false,
+          garbageMask: null,
+          mattingInfo: null
+        };
+
+        s.plates.push(plate);
+        s.zOrder.push({ kind: 'plate', id: plate.id });
+        s.selectedId = plate.id;
+        s.selectedAnnId = null;
+        s._renderAll();
+        s.showToast(`🥞 Baked ${canvas.width}×${canvas.height} plate (originals hidden in Layers • Ctrl+Z to undo)`);
+        return plate;
+      }
 }
 
 globalThis.MinimalStudioLayersExport = MinimalStudioLayersExport;

@@ -298,209 +298,9 @@ class StereogramEngine {
     return this.renderToCanvas(ctx, options, options.sourceImageData || null);
   }
 
-  static openPopover(studio, plate, anchorBtn) {
-    if (!studio || !plate || !plate.stereogramInfo) return;
-    const cfg = plate.stereogramInfo;
-
-    const pop = makeElement('div', {
-      className: 'qms-popover',
-      style: { borderColor: '#38bdf8', width: '310px' },
-      onmousedown: (e) => e.stopPropagation()
-    });
-
-    const modeBtns = {};
-    const seg = makeElement('div', { className: 'qms-seg', style: { width: '100%', boxSizing: 'border-box' } });
-    [
-      ['blobs7', '🌈 7-Color'],
-      ['blobs3', '🔴🟢🔵 3-Color'],
-      ['noise', '🎞️ Static']
-    ].forEach(([id, lbl]) => {
-      const btn = makeElement('button', {
-        className: `qms-seg-btn ${cfg.mode === id ? 'active' : ''}`,
-        style: { flex: '1', justifyContent: 'center' },
-        onclick: () => {
-          studio._stopStereogramAnim?.();
-          cfg.mode = id;
-          Object.entries(modeBtns).forEach(([k, b]) => b.classList.toggle('active', k === id));
-          studio._renderStereogramForPlate(plate, true);
-        }
-      }, lbl);
-      modeBtns[id] = btn;
-      seg.appendChild(btn);
-    });
-
-    const makeSlider = (label, min, max, step, getVal, setVal, fmt, rebuildOnCommit = true, instantRender = false) => {
-      const valEl = makeElement('span', { className: 'qms-tol-val' }, fmt(getVal()));
-      const input = makeElement('input', {
-        type: 'range',
-        min: String(min),
-        max: String(max),
-        step: String(step),
-        value: String(getVal()),
-        style: { flex: '1', accentColor: '#38bdf8', cursor: 'pointer' },
-        oninput: (e) => {
-          studio._stopStereogramAnim?.();
-          const v = parseFloat(e.target.value);
-          setVal(v);
-          valEl.textContent = fmt(v);
-          if (instantRender) {
-            studio._renderStereogramForPlate(plate, false);
-          } else if (label === 'Eye Width') {
-            studio._renderAll();
-          }
-        },
-        onchange: () => {
-          if (!instantRender) {
-            studio._renderStereogramForPlate(plate, rebuildOnCommit);
-          }
-        }
-      });
-      return makeElement('div', { className: 'qms-tol-row' }, [
-        makeElement('span', { className: 'qms-alpha-lbl', style: { minWidth: '80px' } }, label),
-        input,
-        valEl
-      ]);
-    };
-
-    const sBlob = makeSlider('Cluster Size', 1, 10, 1, () => cfg.blobRadius, (v) => { cfg.blobRadius = v; }, (v) => `${v}px`, true, false);
-    const sPasses = makeSlider('Passes', 0, 30, 1, () => cfg.passes, (v) => { cfg.passes = v; }, (v) => `${v}`, true, false);
-    const sSeams = makeSlider('White Seams', 0, 100, 5, () => Math.round(cfg.borderStrength * 100), (v) => { cfg.borderStrength = v / 100; }, (v) => `${v}%`, false, true);
-    const sSep = makeSlider('Eye Width', 48, 240, 4, () => cfg.maxSep, (v) => { cfg.maxSep = v; }, (v) => `${v}px`, true, false);
-    const sDepth = makeSlider('3D Depth', 8, 72, 2, () => cfg.depthPop, (v) => { cfg.depthPop = v; }, (v) => `${v}px`, true, false);
-    const sBlend = makeSlider('Show Depth', 0, 100, 2, () => Math.round(cfg.sourceBlend * 100), (v) => { cfg.sourceBlend = v / 100; }, (v) => `${v}%`, false, true);
-
-    const invertCb = makeElement('input', {
-      type: 'checkbox',
-      checked: !!cfg.invertDepth,
-      style: { accentColor: '#38bdf8', cursor: 'pointer' },
-      onchange: (e) => {
-        studio._stopStereogramAnim?.();
-        cfg.invertDepth = e.target.checked;
-        studio._renderStereogramForPlate(plate, true);
-      }
-    });
-
-    const dotsCb = makeElement('input', {
-      type: 'checkbox',
-      checked: cfg.showDots !== false,
-      style: { accentColor: '#00e676', cursor: 'pointer' },
-      onchange: (e) => {
-        cfg.showDots = e.target.checked;
-        studio._renderAll();
-      }
-    });
-
-    const watchBtn = makeElement('button', {
-      className: 'qms-btn',
-      style: { padding: '4px 8px', fontSize: '10.5px', color: '#ffd700' },
-      title: 'Watch the cellular automaton cluster static noise into smooth blobs pass by pass',
-      onclick: () => {
-        studio._stopStereogramAnim?.();
-        if (cfg.mode === 'noise') cfg.mode = 'blobs7';
-        Object.entries(modeBtns).forEach(([k, b]) => b.classList.toggle('active', k === cfg.mode));
-
-        plate._stereogramChainCtx = StereogramEngine.createContext(plate._stereogramDepthData, {
-          mode: cfg.mode,
-          maxSep: cfg.maxSep,
-          depthPop: cfg.depthPop,
-          invertDepth: cfg.invertDepth,
-          seed: cfg.seed
-        });
-
-        const totalPasses = Math.max(1, cfg.passes || 10);
-        let curPass = 0;
-
-        const stepFrame = () => {
-          if (!studio._stereogramPlateId || studio._stereogramPlateId !== plate.id) {
-            studio._stereogramAnimRaf = null;
-            return;
-          }
-          if (curPass > 0) {
-            StereogramEngine.stepClusteringPass(plate._stereogramChainCtx, cfg.blobRadius);
-          }
-          plate.img = StereogramEngine.renderToCanvas(plate._stereogramChainCtx, {
-            mode: cfg.mode,
-            borderStrength: cfg.borderStrength,
-            sourceBlend: cfg.sourceBlend
-          }, plate._stereogramDepthData);
-          plate._alphaCache = null;
-          studio._renderAll();
-
-          curPass++;
-          if (curPass <= totalPasses) {
-            studio._stereogramAnimRaf = requestAnimationFrame(stepFrame);
-          } else {
-            studio._stereogramAnimRaf = null;
-            studio.showToast(`🌀 Clustered ${totalPasses} passes`);
-          }
-        };
-
-        studio._stereogramAnimRaf = requestAnimationFrame(stepFrame);
-      }
-    }, '▶ Watch');
-
-    const reseedBtn = makeElement('button', {
-      className: 'qms-btn',
-      style: { padding: '4px 8px', fontSize: '10.5px' },
-      title: 'Generate a fresh random seed',
-      onclick: () => {
-        studio._stopStereogramAnim?.();
-        cfg.seed = (cfg.seed + 7919) >>> 0;
-        studio._renderStereogramForPlate(plate, true);
-      }
-    }, '🎲 Seed');
-
-    const spawnBtn = makeElement('button', {
-      className: 'qms-btn',
-      style: { padding: '4px 8px', fontSize: '10.5px', color: '#00e676' },
-      title: 'Duplicate this stereogram onto its own new plate & restore this depth map',
-      onclick: () => {
-        studio._stopStereogramAnim?.();
-        const copyCanvas = document.createElement('canvas');
-        copyCanvas.width = plate.img.width;
-        copyCanvas.height = plate.img.height;
-        copyCanvas.getContext('2d').drawImage(plate.img, 0, 0);
-
-        plate.img = plate.originalImg;
-        plate.stereogramInfo = null;
-        plate._stereogramDepthData = null;
-        plate._stereogramChainCtx = null;
-        studio._closePopover();
-        studio.addImagePlate(copyCanvas);
-        studio.showToast('🌀 Spawned Stereogram onto new plate');
-      }
-    }, '➕ New Plate');
-
-    pop.append(
-      makeElement('div', { className: 'qms-hue-hdr-row' }, [
-        makeElement('span', { className: 'qms-pop-title', style: { color: '#38bdf8' } }, '🌀 Magic Eye Stereogram'),
-        makeElement('button', {
-          className: 'qms-btn primary',
-          style: { padding: '3px 10px', fontSize: '10.5px' },
-          onclick: () => studio._closePopover()
-        }, '✓ Done')
-      ]),
-      seg,
-      sBlob,
-      sPasses,
-      sSeams,
-      sSep,
-      sDepth,
-      sBlend,
-      makeElement('div', { className: 'qms-alpha-pair' }, [
-        makeElement('label', { className: 'qms-alpha-chk' }, [dotsCb, makeElement('span', {}, '● ● Guide Dots (UI)')]),
-        makeElement('label', { className: 'qms-alpha-chk' }, [invertCb, makeElement('span', {}, 'Invert Depth')])
-      ]),
-      makeElement('div', { className: 'qms-alpha-divider', style: { gap: '5px' } }, [
-        watchBtn,
-        reseedBtn,
-        spawnBtn
-      ])
-    );
-
-    studio._positionAndBindPopover(pop, anchorBtn || '.qms-stereogram-btn', '.qms-plate.selected');
-  }
-
+  static openPopover(studio, plate) {
+      return StereogramEngine.handleButtonClick(studio, plate);
+    }
   static createDemoDepthCanvas(w = 640, h = 420) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -970,109 +770,130 @@ class StereogramEngine {
     }
 
   static renderStrip(studio, bar, plate) {
-      const cfg = plate?.stereogramInfo;
-      if (!cfg) return;
-      const starters = StereogramEngine.getStarterPalettes();
-      const refreshDraftAndFinal = (rebuild) => {
-        StereogramEngine.stopMagicEye(studio);
-        StereogramEngine.renderForPlate(studio, plate, rebuild);
-        StereogramEngine.scheduleFinal(studio, plate);
-      };
+        const cfg = plate?.stereogramInfo;
+        if (!cfg) return;
+        const starters = StereogramEngine.getStarterPalettes();
+        const refreshDraftAndFinal = (rebuild) => {
+          StereogramEngine.stopMagicEye(studio);
+          StereogramEngine.renderForPlate(studio, plate, rebuild);
+          StereogramEngine.scheduleFinal(studio, plate);
+        };
 
-      const srcSeg = studio._elSeg([['luma', '☀️ Photo', 'Use photo brightness / depth map'], ['alpha', '🗿 Cutout', 'Inflate transparent cutout silhouette into 3D dome']], cfg.depthSource || 'luma', (id) => { cfg.depthSource = id; refreshDraftAndFinal(true); });
-      const lookSeg = studio._elSeg([['through', '👀 Look Through'], ['cross', 'Cross Eyes']], cfg.invertDepth ? 'cross' : 'through', (id) => { cfg.invertDepth = id === 'cross'; refreshDraftAndFinal(true); });
+        const srcSeg = studio._elSeg([['luma', '☀️ Photo', 'Use photo brightness / depth map'], ['alpha', '🗿 Cutout', 'Inflate transparent cutout silhouette into 3D dome']], cfg.depthSource || 'luma', (id) => { cfg.depthSource = id; refreshDraftAndFinal(true); });
+        const lookSeg = studio._elSeg([['through', '👀 Look Through'], ['cross', 'Cross Eyes']], cfg.invertDepth ? 'cross' : 'through', (id) => { cfg.invertDepth = id === 'cross'; refreshDraftAndFinal(true); });
 
-      const palChipsWrap = makeElement('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } });
-      const savePal = () => { studio.prefs.stereogramPalette = cfg.palette.map(c => c.slice()); studio._saveStudioPrefs(); };
-      const renderChips = () => {
-        palChipsWrap.innerHTML = '';
-        cfg.palette.forEach((rgb, idx) => {
-          const rgbStr = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
-          const chip = makeElement('button', {
-            className: 'qms-swatch', style: { background: rgbStr, width: '17px', height: '17px' },
-            title: 'Click to edit color • Right-click to remove',
-            onclick: (e) => {
-              e.stopPropagation();
-              if (typeof ColorPicker === 'undefined') return;
-              if (!studio._colorPicker) studio._colorPicker = new ColorPicker();
-              studio._colorPicker.openSmartPicker(chip, rgbStr, (newCol) => {
-                cfg.palette[idx] = studio.matting ? studio.matting.parseRgbTuple(newCol) : studio._parseRgbTuple(newCol);
-                chip.style.background = newCol; savePal(); refreshDraftAndFinal(false);
-              });
-            },
-            oncontextmenu: (e) => {
-              e.preventDefault(); e.stopPropagation();
-              if (cfg.palette.length <= 2) { studio.showToast('Keep at least 2 colors'); return; }
-              cfg.palette.splice(idx, 1); savePal(); renderChips(); refreshDraftAndFinal(true);
-            }
+        const palChipsWrap = makeElement('div', { style: { display: 'inline-flex', alignItems: 'center', gap: '3px' } });
+        const savePal = () => { studio.prefs.stereogramPalette = cfg.palette.map(c => c.slice()); studio._saveStudioPrefs(); };
+        const renderChips = () => {
+          palChipsWrap.innerHTML = '';
+          cfg.palette.forEach((rgb, idx) => {
+            const rgbStr = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+            const chip = makeElement('button', {
+              className: 'qms-swatch', style: { background: rgbStr, width: '17px', height: '17px' },
+              title: 'Click to edit color • Right-click to remove',
+              onclick: (e) => {
+                e.stopPropagation();
+                if (typeof ColorPicker === 'undefined') return;
+                if (!studio._colorPicker) studio._colorPicker = new ColorPicker();
+                studio._colorPicker.openSmartPicker(chip, rgbStr, (newCol) => {
+                  cfg.palette[idx] = studio.matting ? studio.matting.parseRgbTuple(newCol) : [0, 200, 255];
+                  chip.style.background = newCol; savePal(); refreshDraftAndFinal(false);
+                });
+              },
+              oncontextmenu: (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (cfg.palette.length <= 2) { studio.showToast('Keep at least 2 colors'); return; }
+                cfg.palette.splice(idx, 1); savePal(); renderChips(); refreshDraftAndFinal(true);
+              }
+            });
+            palChipsWrap.appendChild(chip);
           });
-          palChipsWrap.appendChild(chip);
-        });
-        if (cfg.palette.length < 10) {
-          palChipsWrap.appendChild(makeElement('button', {
-            className: 'qms-btn', style: { padding: '1px 6px', fontSize: '10px' }, title: 'Add palette color',
-            onclick: () => {
-              const last = cfg.palette[cfg.palette.length - 1] || [0, 200, 255];
-              cfg.palette.push([Math.min(255, last[0] + 40), Math.max(20, last[1] - 30), Math.min(255, last[2] + 30)]);
-              savePal(); renderChips(); refreshDraftAndFinal(true);
-            }
-          }, '+'));
-        }
-      };
-      renderChips();
+          if (cfg.palette.length < 10) {
+            palChipsWrap.appendChild(makeElement('button', {
+              className: 'qms-btn', style: { padding: '1px 6px', fontSize: '10px' }, title: 'Add palette color',
+              onclick: () => {
+                const last = cfg.palette[cfg.palette.length - 1] || [0, 200, 255];
+                cfg.palette.push([Math.min(255, last[0] + 40), Math.max(20, last[1] - 30), Math.min(255, last[2] + 30)]);
+                savePal(); renderChips(); refreshDraftAndFinal(true);
+              }
+            }, '+'));
+          }
+        };
+        renderChips();
 
-      const presetSel = makeElement('select', {
-        style: { background: '#050811', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '10px', padding: '2px 6px', fontSize: '10.5px', outline: 'none' },
-        onchange: (e) => {
-          const pal = starters[e.target.value]; if (!pal) return;
-          cfg.palette = pal.colors.map(c => c.slice()); savePal(); renderChips(); refreshDraftAndFinal(true);
-        }
-      }, [makeElement('option', { value: '' }, 'Palette…'), ...Object.entries(starters).map(([id, p]) => makeElement('option', { value: id }, p.label))]);
+        const presetSel = makeElement('select', {
+          style: { background: '#050811', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.4)', borderRadius: '10px', padding: '2px 6px', fontSize: '10.5px', outline: 'none' },
+          onchange: (e) => {
+            const pal = starters[e.target.value]; if (!pal) return;
+            cfg.palette = pal.colors.map(c => c.slice()); savePal(); renderChips(); refreshDraftAndFinal(true);
+          }
+        }, [makeElement('option', { value: '' }, 'Palette…'), ...Object.entries(starters).map(([id, p]) => makeElement('option', { value: id }, p.label))]);
 
-      const seamSel = makeElement('select', {
-        style: { background: '#050811', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '10px', padding: '2px 6px', fontSize: '10.5px', outline: 'none' },
-        onchange: (e) => { cfg.seamMode = e.target.value; refreshDraftAndFinal(false); }
-      }, [['auto', 'Seam: Auto'], ['white', 'Seam: White'], ['black', 'Seam: Black'], ['transparent', 'Seam: Clear'], ['none', 'Seam: None']].map(([v, l]) => makeElement('option', { value: v, selected: (cfg.seamMode || 'auto') === v }, l)));
+        const seamSel = makeElement('select', {
+          style: { background: '#050811', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '10px', padding: '2px 6px', fontSize: '10.5px', outline: 'none' },
+          onchange: (e) => { cfg.seamMode = e.target.value; refreshDraftAndFinal(false); }
+        }, [['auto', 'Seam: Auto'], ['white', 'Seam: White'], ['black', 'Seam: Black'], ['transparent', 'Seam: Clear'], ['none', 'Seam: None']].map(([v, l]) => makeElement('option', { value: v, selected: (cfg.seamMode || 'auto') === v }, l)));
 
-      const sBlob = studio._elSlider('Blob', 0, 10, 1, cfg.blobRadius ?? 2, (v) => v === 0 ? 'Dots' : `${v}px`, (v) => { cfg.blobRadius = v; refreshDraftAndFinal(true); }, '#38bdf8', '54px');
-      const sDepth = studio._elSlider('3D', 10, 64, 2, cfg.depthPop ?? 34, (v) => `${v}px`, (v) => { cfg.depthPop = v; refreshDraftAndFinal(true); }, '#38bdf8', '54px');
-      const sShow = studio._elSlider('Reveal', 0, 100, 5, Math.round((cfg.sourceBlend || 0) * 100), (v) => `${v}%`, (v) => { cfg.sourceBlend = v / 100; StereogramEngine.renderForPlate(studio, plate, false); }, '#ffd700', '50px');
+        const sBlob = studio._elSlider('Blob', 0, 10, 1, cfg.blobRadius ?? 2, (v) => v === 0 ? 'Dots' : `${v}px`, (v) => { cfg.blobRadius = v; refreshDraftAndFinal(true); }, '#38bdf8', '50px');
+        const sSep = studio._elSlider('Eyes', 56, 220, 4, cfg.maxSep ?? 116, (v) => `${v}px`, (v) => { cfg.maxSep = v; refreshDraftAndFinal(true); }, '#38bdf8', '50px');
+        const sDepth = studio._elSlider('3D', 10, 64, 2, cfg.depthPop ?? 34, (v) => `${v}px`, (v) => { cfg.depthPop = v; refreshDraftAndFinal(true); }, '#38bdf8', '50px');
+        const sShow = studio._elSlider('Reveal', 0, 100, 5, Math.round((cfg.sourceBlend || 0) * 100), (v) => `${v}%`, (v) => { cfg.sourceBlend = v / 100; StereogramEngine.renderForPlate(studio, plate, false); }, '#ffd700', '46px');
 
-      const watchBtn = makeElement('button', {
-        className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#ffd700' },
-        onclick: () => {
-          StereogramEngine.stopMagicEye(studio);
-          if ((cfg.blobRadius ?? 2) <= 0) cfg.blobRadius = 2;
-          plate._stereogramChainCtx = StereogramEngine.createContext(plate._stereogramDepthData, { ...cfg, supersample: 1 });
-          const totalPasses = Math.max(1, cfg.passes || 10);
-          let cur = 0;
-          const tick = () => {
-            if (studio._stereogramPlateId !== plate.id) { studio._stereogramAnimRaf = null; return; }
-            if (cur > 0) StereogramEngine.stepClusteringPass(plate._stereogramChainCtx, cfg.blobRadius);
-            plate.img = StereogramEngine.renderToCanvas(plate._stereogramChainCtx, cfg, plate._stereogramDepthData);
-            plate._alphaCache = null; studio._renderAll();
-            cur++;
-            if (cur <= totalPasses) studio._stereogramAnimRaf = requestAnimationFrame(tick);
-            else { studio._stereogramAnimRaf = null; StereogramEngine.scheduleFinal(studio, plate); }
-          };
-          studio._stereogramAnimRaf = requestAnimationFrame(tick);
-        }
-      }, '▶ Watch');
+        const dotsBtn = makeElement('button', {
+          className: `qms-btn ${cfg.showDots !== false ? 'active' : ''}`,
+          style: { padding: '3px 7px', fontSize: '10px' },
+          title: 'Toggle UI-only eye alignment guide dots',
+          onclick: () => { cfg.showDots = cfg.showDots === false; studio._renderAll(); }
+        }, '● ●');
 
-      const spawnBtn = makeElement('button', {
-        className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#00e676' },
-        onclick: () => {
-          StereogramEngine.stopMagicEye(studio);
-          const copy = document.createElement('canvas');
-          copy.width = plate.img.width; copy.height = plate.img.height;
-          copy.getContext('2d').drawImage(plate.img, 0, 0);
-          plate.img = plate.originalImg; plate.stereogramInfo = null; plate._stereogramDepthData = null; plate._stereogramChainCtx = null;
-          studio._closePopover(); studio.addImagePlate(copy); studio.showToast('🌀 Created Magic Eye on new plate');
-        }
-      }, '➕ New Plate');
+        const reseedBtn = makeElement('button', {
+          className: 'qms-btn', style: { padding: '3px 7px', fontSize: '10.5px' },
+          title: 'Reroll random stereogram pattern seed',
+          onclick: () => { cfg.seed = (cfg.seed + 7919) >>> 0; refreshDraftAndFinal(true); }
+        }, '🎲');
 
-      bar.append(srcSeg, lookSeg, presetSel, palChipsWrap, seamSel, sBlob.el, sDepth.el, sShow.el, watchBtn, spawnBtn, makeElement('button', { className: 'qms-btn primary', style: { padding: '3px 10px', fontSize: '11px' }, onclick: () => studio._closePopover() }, '✓ Done [Esc]'));
-    }
+        const watchBtn = makeElement('button', {
+          className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#ffd700' },
+          title: 'Watch static noise condense into smooth blobs',
+          onclick: () => {
+            StereogramEngine.stopMagicEye(studio);
+            if ((cfg.blobRadius ?? 2) <= 0) cfg.blobRadius = 2;
+            plate._stereogramChainCtx = StereogramEngine.createContext(plate._stereogramDepthData, { ...cfg, supersample: 1 });
+            const totalPasses = Math.max(1, cfg.passes || 10);
+            let cur = 0;
+            const tick = () => {
+              if (studio._stereogramPlateId !== plate.id) { studio._stereogramAnimRaf = null; return; }
+              if (cur > 0) StereogramEngine.stepClusteringPass(plate._stereogramChainCtx, cfg.blobRadius);
+              plate.img = StereogramEngine.renderToCanvas(plate._stereogramChainCtx, cfg, plate._stereogramDepthData);
+              plate._alphaCache = null; studio._renderAll();
+              cur++;
+              if (cur <= totalPasses) studio._stereogramAnimRaf = requestAnimationFrame(tick);
+              else { studio._stereogramAnimRaf = null; StereogramEngine.scheduleFinal(studio, plate); }
+            };
+            studio._stereogramAnimRaf = requestAnimationFrame(tick);
+          }
+        }, '▶ Watch');
+
+        const spawnBtn = makeElement('button', {
+          className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#00e676' },
+          title: 'Keep this Magic Eye on a new plate and restore the original photo',
+          onclick: () => {
+            StereogramEngine.stopMagicEye(studio);
+            const copy = document.createElement('canvas');
+            copy.width = plate.img.width; copy.height = plate.img.height;
+            copy.getContext('2d').drawImage(plate.img, 0, 0);
+            plate.img = plate.originalImg; plate.stereogramInfo = null; plate._stereogramDepthData = null; plate._stereogramChainCtx = null;
+            studio._closePopover(); studio.addImagePlate(copy); studio.showToast('🌀 Created Magic Eye on new plate');
+          }
+        }, '➕ New Plate');
+
+        bar.append(
+          makeElement('div', { className: 'qms-bar-cluster' }, [srcSeg, lookSeg]),
+          makeElement('div', { className: 'qms-bar-cluster' }, [presetSel, palChipsWrap, seamSel]),
+          makeElement('div', { className: 'qms-bar-cluster' }, [sBlob.el, sSep.el, sDepth.el, sShow.el]),
+          makeElement('div', { className: 'qms-bar-cluster' }, [dotsBtn, reseedBtn, watchBtn, spawnBtn, makeElement('button', { className: 'qms-btn primary', style: { padding: '3px 10px', fontSize: '11px' }, onclick: () => studio._closePopover() }, '✓ Done [Esc]')])
+        );
+      }
 }
 
 globalThis.StereogramEngine = StereogramEngine;

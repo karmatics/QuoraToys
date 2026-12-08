@@ -1135,67 +1135,76 @@ class MinimalStudioVector {
     }
 
   openKnotContextMenu(curve, idx, e) {
-      const s = this.studio;
-      document.getElementById('qms-knot-menu')?.remove();
-      const isClosed = Boolean(curve.isClosed);
-      const menu = makeElement('div', { id: 'qms-knot-menu', className: 'qms-knot-menu', style: { top: `${e.clientY + 4}px`, left: `${e.clientX + 4}px` } });
-      const addOpt = (label, fn) => menu.appendChild(makeElement('button', { className: 'qms-btn', style: { border: 'none', justifyContent: 'flex-start', width: '100%' }, onclick: () => { menu.remove(); fn(); } }, label));
-      if (isClosed || (idx > 0 && idx < curve.vertices.length - 1)) addOpt(curve.vertices[idx]?.isCusp ? '● Smooth Point [K]' : '◆ Sharp Cusp [K]', () => { s.activeKnotIdx = idx; this.toggleActiveKnotCusp(curve); });
-      addOpt('↺ Reset Knot [0]', () => this.resetKnotConstraints(curve, idx));
-      if (curve.vertices.length > 2) {
-        addOpt('📏 Straighten Line [S]', () => {
-          s._pushHistory('Straighten');
-          const v0 = curve.vertices[0], v1 = curve.vertices[curve.vertices.length - 1];
-          [v0, v1].forEach(v => Object.assign(v, { tangentAngleOffset: 0, cuspInAngleOffset: 0, cuspOutAngleOffset: 0, curvature: 1.0, balance: 1.0, isCusp: false, isExplicitTangent: false }));
-          curve.isClosed = false;
-          curve.vertices = [v0, v1];
-          curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, false);
-          s.activeKnotIdx = 0; s._renderAll();
-        });
-        addOpt('🗑️ Delete Knot', () => {
-          s._pushHistory('Delete Knot');
-          curve.vertices.splice(idx, 1);
-          if (curve.vertices.length < 3 && curve.isClosed) curve.isClosed = false;
-          curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, Boolean(curve.isClosed));
-          s.activeKnotIdx = Math.max(0, Math.min(idx, curve.vertices.length - 1));
-          s._renderAll();
-        });
-      }
-      document.body.appendChild(menu);
-      const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-      setTimeout(() => document.addEventListener('mousedown', close), 40);
-    }
-  handleTextLabelMouseDown(ann, e) {
         const s = this.studio;
-        s.selectedAnnId = ann.id; s.selectedId = null; s._armedNoteCurveId = null;
-        const isCurve = ann.type === 'curve', isEnd = isCurve && ann.textEnd === 'end';
-        const origVerts = isCurve ? ann.vertices.map(v => [v.point[0], v.point[1]]) : null;
-        const ox = isCurve ? 0 : ann.x, oy = isCurve ? 0 : ann.y, sx = e.clientX, sy = e.clientY;
-        const moveEndOnly = isCurve && Boolean(e.altKey || e.metaKey);
-        const snap = s._captureSnapshot('Move Text');
-        let moved = false;
-
-        s.trackPointerDrag(e, {
-          onMove: (ev) => {
-            const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom;
-            if (!moved && Math.hypot(dx, dy) <= 4) return;
-            moved = true;
-            if (isCurve) {
-              if (moveEndOnly) { const kIdx = isEnd ? ann.vertices.length - 1 : 0; ann.vertices[kIdx].point[0] = Math.round(origVerts[kIdx][0] + dx); ann.vertices[kIdx].point[1] = Math.round(origVerts[kIdx][1] + dy); }
-              else ann.vertices.forEach((v, i) => { v.point[0] = Math.round(origVerts[i][0] + dx); v.point[1] = Math.round(origVerts[i][1] + dy); });
-              ann.beziers = StudioGeometry.verticesToBeziers(ann.vertices);
-            } else { ann.x = Math.round(ox + dx); ann.y = Math.round(oy + dy); }
-            s._renderAll();
+        const host = s.getPopupHost ? s.getPopupHost() : document.body;
+        host.querySelector?.('#qms-knot-menu')?.remove();
+        const isClosed = Boolean(curve.isClosed);
+        const menu = makeElement('div', {
+          id: 'qms-knot-menu',
+          className: 'qms-knot-menu',
+          style: {
+            top: `${Math.max(8, Math.min(window.innerHeight - 180, e.clientY + 4))}px`,
+            left: `${Math.max(8, Math.min(window.innerWidth - 180, e.clientX + 4))}px`
           },
-          onUp: () => {
-            if (moved) s._commitSnapshot(snap);
-            else this.openInlineTextEditor(ann, isCurve ? this.getCurveTextAnchorInfo(ann).anchorPt : [ann.x, ann.y], null);
-          },
-          onCancel: () => {
-            if (moved) { s._applySnapshot(snap); s._renderAll(); }
-          }
+          onmousedown: (ev) => ev.stopPropagation()
         });
+        const addOpt = (label, fn) => menu.appendChild(makeElement('button', { className: 'qms-btn', style: { border: 'none', justifyContent: 'flex-start', width: '100%' }, onclick: () => { menu.remove(); fn(); } }, label));
+        if (isClosed || (idx > 0 && idx < curve.vertices.length - 1)) addOpt(curve.vertices[idx]?.isCusp ? '● Smooth Point [K]' : '◆ Sharp Cusp [K]', () => { s.activeKnotIdx = idx; this.toggleActiveKnotCusp(curve); });
+        addOpt('↺ Reset Knot [0]', () => this.resetKnotConstraints(curve, idx));
+        if (curve.vertices.length > 2) {
+          addOpt('📏 Straighten Line [S]', () => {
+            s._pushHistory('Straighten');
+            const v0 = curve.vertices[0], v1 = curve.vertices[curve.vertices.length - 1];
+            [v0, v1].forEach(v => Object.assign(v, { tangentAngleOffset: 0, cuspInAngleOffset: 0, cuspOutAngleOffset: 0, curvature: 1.0, balance: 1.0, isCusp: false, isExplicitTangent: false }));
+            curve.isClosed = false;
+            curve.vertices = [v0, v1];
+            curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, false);
+            s.activeKnotIdx = 0; s._renderAll();
+          });
+          addOpt('🗑️ Delete Knot', () => {
+            s._pushHistory('Delete Knot');
+            curve.vertices.splice(idx, 1);
+            if (curve.vertices.length < 3 && curve.isClosed) curve.isClosed = false;
+            curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, Boolean(curve.isClosed));
+            s.activeKnotIdx = Math.max(0, Math.min(idx, curve.vertices.length - 1));
+            s._renderAll();
+          });
+        }
+        host.appendChild(menu);
+        const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
+        setTimeout(() => document.addEventListener('mousedown', close), 40);
       }
+  handleTextLabelMouseDown(ann, e) {
+          const s = this.studio;
+          s.selectedAnnId = ann.id; s.selectedId = null; s._armedNoteCurveId = null;
+          const isCurve = ann.type === 'curve', isEnd = isCurve && ann.textEnd === 'end';
+          const origVerts = isCurve ? ann.vertices.map(v => [v.point[0], v.point[1]]) : null;
+          const ox = isCurve ? 0 : ann.x, oy = isCurve ? 0 : ann.y, sx = e.clientX, sy = e.clientY;
+          const moveEndOnly = isCurve && !ann.isClosed && Boolean(e.altKey || e.metaKey);
+          const snap = s._captureSnapshot('Move Text');
+          let moved = false;
+
+          s.trackPointerDrag(e, {
+            onMove: (ev) => {
+              const dx = (ev.clientX - sx) / s.zoom, dy = (ev.clientY - sy) / s.zoom;
+              if (!moved && Math.hypot(dx, dy) <= 4) return;
+              moved = true;
+              if (isCurve) {
+                if (moveEndOnly) { const kIdx = isEnd ? ann.vertices.length - 1 : 0; ann.vertices[kIdx].point[0] = Math.round(origVerts[kIdx][0] + dx); ann.vertices[kIdx].point[1] = Math.round(origVerts[kIdx][1] + dy); }
+                else ann.vertices.forEach((v, i) => { v.point[0] = Math.round(origVerts[i][0] + dx); v.point[1] = Math.round(origVerts[i][1] + dy); });
+                ann.beziers = StudioGeometry.verticesToBeziers(ann.vertices, Boolean(ann.isClosed));
+              } else { ann.x = Math.round(ox + dx); ann.y = Math.round(oy + dy); }
+              s._renderAll();
+            },
+            onUp: () => {
+              if (moved) s._commitSnapshot(snap);
+              else this.openInlineTextEditor(ann, isCurve ? this.getCurveTextAnchorInfo(ann).anchorPt : [ann.x, ann.y], null);
+            },
+            onCancel: () => {
+              if (moved) { s._applySnapshot(snap); s._renderAll(); }
+            }
+          });
+        }
   openInlineTextEditor(ann, anchorPt, forcedEdge = null, initialChar = null) {
       const s = this.studio;
       if (s._commitActiveTextEditor) s._commitActiveTextEditor();
@@ -1356,16 +1365,15 @@ class MinimalStudioVector {
     }
 
   toggleActiveKnotCusp(curve) {
-      const s = this.studio, idx = s.activeKnotIdx;
-      const isClosed = Boolean(curve?.isClosed);
-      if (!curve?.vertices || (!isClosed && (idx <= 0 || idx >= curve.vertices.length - 1))) return;
-      s._pushHistory('Toggle Cusp');
-      const makeCusp = !curve.vertices[idx].isCusp;
-      StudioGeometry.setVertexCuspState(curve.vertices, idx, makeCusp);
-      curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, isClosed);
-      s._renderAll(); s.showToast(makeCusp ? '◆ Sharp Cusp Corner' : '● Smooth Tangent Knot');
-    }
-
+        const s = this.studio, idx = s.activeKnotIdx;
+        const isClosed = Boolean(curve?.isClosed);
+        if (!curve?.vertices || (!isClosed && (idx <= 0 || idx >= curve.vertices.length - 1))) return;
+        s._pushHistory('Toggle Cusp');
+        const makeCusp = !curve.vertices[idx].isCusp;
+        StudioGeometry.setVertexCuspState(curve.vertices, idx, makeCusp, null, isClosed);
+        curve.beziers = StudioGeometry.verticesToBeziers(curve.vertices, isClosed);
+        s._renderAll(); s.showToast(makeCusp ? '◆ Sharp Cusp Corner' : '● Smooth Tangent Knot');
+      }
   resetKnotConstraints(curve, idx) {
       const s = this.studio, v = curve?.vertices?.[idx];
       if (!v) return;

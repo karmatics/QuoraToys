@@ -1,73 +1,72 @@
 class QuoraToys {
 
   async run(env) {
-    if (!env || !env.container) {
-      throw new Error("[QuoraToys] run() requires an environment object with a valid container.");
+      if (!env || !env.container) {
+        throw new Error("[QuoraToys] run() requires an environment object with a valid container.");
+      }
+      this._ensureStyles();
+      this.env = env;
+      this.targetElement = env.container;
+      this.targetElement.classList.add('fdr-app-container');
+      this._cleanups = [];
+      this._cropCleanup = null;
+      this._circleCleanup = null;
+
+      this.sourceImage = null;
+      this.imageSourceUrl = null;
+      this.naturalWidth = 0;
+      this.naturalHeight = 0;
+      this.zoom = 1.0;
+
+      this.mainDialog = null;
+      this.mainImgElement = null;
+      this.mainViewport = null;
+      this.cropSurface = null;
+      this.selectionBox = null;
+      this.selectionTooltip = null;
+      this.zoomLabel = null;
+      this.metaLabel = null;
+      this.cropBtn = null;
+
+      this.isCropMode = false;
+      this.activeCrop = null;
+      this.overlayDialog = null;
+      this.overlayViewport = null;
+      this.overlayClippedImg = null;
+      this.sendStudioBtn = null;
+      this.flashInterval = null;
+      this.isFlashing = false;
+      this.currentOpacity = 0.5;
+
+      this.isStripesMode = false;
+      this.stripeWidth = 50;
+      this.stripeSpeed = 45;
+      this.stripeOffset = 0;
+      this.stripeRunning = false;
+      this.stripeDirection = 1;
+      this.stripeRafId = null;
+
+      this.diffCircles = [];
+      this.selectedDiffId = null;
+      this.isCircleDiffMode = false;
+      this.circleDrawSurface = null;
+      this.overlaySvgLayer = null;
+      this.solutionDialog = null;
+      this.helpDialog = null;
+
+      this.solutionDarken = 0.35;
+      this.solutionBlur = 4;
+      this.solutionOutlineColor = '#00e676';
+      this.solutionOutlineWidth = 3;
+      this.solutionShowLabels = false;
+      this.solutionConnectorStyle = 'tangents';
+      this.solutionBlendAnchor = true;
+      this.solutionBgMode = 'transparent';
+      this.solutionBgColor = '#090d16';
+
+      this._buildWelcomeScreen();
+      this._initGlobalListeners();
     }
-    this.env = env;
-    this.targetElement = env.container;
-    this.targetElement.classList.add('fdr-app-container');
-
-    this.sourceImage = null;
-    this.imageSourceUrl = null;
-    this.naturalWidth = 0;
-    this.naturalHeight = 0;
-    this.zoom = 1.0;
-
-    this.mainDialog = null;
-    this.mainImgElement = null;
-    this.mainViewport = null;
-    this.cropSurface = null;
-    this.selectionBox = null;
-    this.selectionTooltip = null;
-    this.zoomLabel = null;
-    this.metaLabel = null;
-    this.cropBtn = null;
-
-    this.isCropMode = false;
-    this.activeCrop = null;
-    this.overlayDialog = null;
-    this.overlayViewport = null;
-    this.overlayClippedImg = null;
-    this.flashInterval = null;
-    this.isFlashing = false;
-    this.currentOpacity = 0.5;
-
-    // Scrolling Stripes Mode properties
-    this.isStripesMode = false;
-    this.stripeWidth = 50;
-    this.stripeSpeed = 45;
-    this.stripeOffset = 0;
-    this.stripeRunning = false;
-    this.stripeDirection = 1;
-    this.stripeRafId = null;
-
-    // Difference Circles State (Z-Order is array order)
-    this.diffCircles = [];
-    this.selectedDiffId = null;
-    this.isCircleDiffMode = false;
-    this.circleDrawSurface = null;
-    this.overlaySvgLayer = null;
-    this.solutionDialog = null;
-    this.helpDialog = null;
-
-    // Solution Canvas Appearance & Customization Settings
-    this.solutionDarken = 0.35;
-    this.solutionBlur = 4;
-    this.solutionOutlineColor = '#00e676';
-    this.solutionOutlineWidth = 3;
-    this.solutionShowLabels = false;
-    this.solutionConnectorStyle = 'tangents';
-    this.solutionBlendAnchor = true;
-
-    // Background Canvas Option: 'transparent' | 'gradient' | 'color'
-    this.solutionBgMode = 'transparent';
-    this.solutionBgColor = '#090d16';
-
-    this._buildWelcomeScreen();
-    this._initGlobalListeners();
-  }
-
   _buildWelcomeScreen() {
         this.targetElement.innerHTML = '';
 
@@ -165,47 +164,53 @@ class QuoraToys {
         this.targetElement.appendChild(welcome);
         this.welcomeElement = welcome;
       }
+
   _initGlobalListeners() {
-    this._onPaste = (e) => {
-      if (e.clipboardData && e.clipboardData.items) {
-        for (const item of e.clipboardData.items) {
-          if (item.type.startsWith('image/')) {
-            const file = item.getAsFile();
-            if (file) {
-              this.loadFile(file);
-              return;
+      this._onPaste = (e) => {
+        if (!this.targetElement?.isConnected) return;
+        if (e.clipboardData && e.clipboardData.items) {
+          for (const item of e.clipboardData.items) {
+            if (item.type.startsWith('image/')) {
+              const file = item.getAsFile();
+              if (file) {
+                this.loadFile(file);
+                return;
+              }
             }
           }
         }
-      }
-    };
-    window.addEventListener('paste', this._onPaste);
+      };
+      window.addEventListener('paste', this._onPaste);
 
-    this._onKeyDown = (e) => {
-      if (!this.overlayDialog || !this.overlayDialog.element) return;
-      const isOverlayActive = document.activeElement && this.overlayDialog.element.contains(document.activeElement);
-      if (isOverlayActive || this.overlayDialog.element.classList.contains('uw-active')) {
-        const step = e.shiftKey ? 10 : 1;
-        if (e.key === 'ArrowLeft') { this.nudgeOverlay(-step, 0); e.preventDefault(); }
-        else if (e.key === 'ArrowRight') { this.nudgeOverlay(step, 0); e.preventDefault(); }
-        else if (e.key === 'ArrowUp') { this.nudgeOverlay(0, -step); e.preventDefault(); }
-        else if (e.key === 'ArrowDown') { this.nudgeOverlay(0, step); e.preventDefault(); }
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-        if (this.diffCircles.length > 0) {
-          this.undoLastDiff();
-          e.preventDefault();
+      this._onKeyDown = (e) => {
+        if (!this.overlayDialog || !this.overlayDialog.element) return;
+        const isOverlayActive = document.activeElement && this.overlayDialog.element.contains(document.activeElement);
+        if (isOverlayActive || this.overlayDialog.element.classList.contains('uw-active')) {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === 'ArrowLeft') { this.nudgeOverlay(-step, 0); e.preventDefault(); }
+          else if (e.key === 'ArrowRight') { this.nudgeOverlay(step, 0); e.preventDefault(); }
+          else if (e.key === 'ArrowUp') { this.nudgeOverlay(0, -step); e.preventDefault(); }
+          else if (e.key === 'ArrowDown') { this.nudgeOverlay(0, step); e.preventDefault(); }
         }
-      }
-      if (this.solutionDialog && this.selectedDiffId) {
-        if (e.key === ']' && !e.shiftKey) { this.moveSelectedDiffLayer(1); e.preventDefault(); }
-        else if (e.key === '[' && !e.shiftKey) { this.moveSelectedDiffLayer(-1); e.preventDefault(); }
-        else if (e.key === 'Delete' || e.key === 'Backspace') { this.deleteSelectedDiff(); e.preventDefault(); }
-      }
-    };
-    window.addEventListener('keydown', this._onKeyDown);
-  }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+          if (this.diffCircles.length > 0) {
+            this.undoLastDiff();
+            e.preventDefault();
+          }
+        }
+        if (this.solutionDialog && this.selectedDiffId) {
+          if (e.key === ']' && !e.shiftKey) { this.moveSelectedDiffLayer(1); e.preventDefault(); }
+          else if (e.key === '[' && !e.shiftKey) { this.moveSelectedDiffLayer(-1); e.preventDefault(); }
+          else if (e.key === 'Delete' || e.key === 'Backspace') { this.deleteSelectedDiff(); e.preventDefault(); }
+        }
+      };
+      window.addEventListener('keydown', this._onKeyDown);
 
+      this._cleanups.push(() => {
+        window.removeEventListener('paste', this._onPaste);
+        window.removeEventListener('keydown', this._onKeyDown);
+      });
+    }
   handleDrop(e) {
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       this.loadFile(e.dataTransfer.files[0]);
@@ -453,212 +458,239 @@ class QuoraToys {
   }
 
   _bindCropEvents() {
-    let startX = 0, startY = 0;
-    let isDrawing = false;
-    const getImgBounds = () => this.mainImgElement.getBoundingClientRect();
+      if (this._cropCleanup) { this._cropCleanup(); this._cropCleanup = null; }
+      let startX = 0, startY = 0;
+      let isDrawing = false;
+      const getImgBounds = () => this.mainImgElement.getBoundingClientRect();
 
-    const onDown = (e) => {
-      if (!this.isCropMode) return;
-      const imgRect = getImgBounds();
-      startX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
-      startY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
-      isDrawing = true;
-      this.selectionBox.style.display = 'block';
-      this.selectionBox.style.position = 'fixed';
-    };
+      const onDown = (e) => {
+        if (!this.isCropMode) return;
+        const imgRect = getImgBounds();
+        startX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
+        startY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
+        isDrawing = true;
+        this.selectionBox.style.display = 'block';
+        this.selectionBox.style.position = 'fixed';
+      };
 
-    const onMove = (e) => {
-      if (!isDrawing) return;
-      const imgRect = getImgBounds();
-      const curX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
-      const curY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
-      const x = Math.min(startX, curX);
-      const y = Math.min(startY, curY);
-      const w = Math.abs(curX - startX);
-      const h = Math.abs(curY - startY);
+      const onMove = (e) => {
+        if (!isDrawing) return;
+        const imgRect = getImgBounds();
+        const curX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
+        const curY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
+        const x = Math.min(startX, curX);
+        const y = Math.min(startY, curY);
+        const w = Math.abs(curX - startX);
+        const h = Math.abs(curY - startY);
 
-      this.selectionBox.style.left = `${imgRect.left + x}px`;
-      this.selectionBox.style.top = `${imgRect.top + y}px`;
-      this.selectionBox.style.width = `${w}px`;
-      this.selectionBox.style.height = `${h}px`;
-      this.selectionTooltip.textContent = `${Math.round(w / this.zoom)} × ${Math.round(h / this.zoom)} px`;
-    };
+        this.selectionBox.style.left = `${imgRect.left + x}px`;
+        this.selectionBox.style.top = `${imgRect.top + y}px`;
+        this.selectionBox.style.width = `${w}px`;
+        this.selectionBox.style.height = `${h}px`;
+        this.selectionTooltip.textContent = `${Math.round(w / this.zoom)} × ${Math.round(h / this.zoom)} px`;
+      };
 
-    const onUp = (e) => {
-      if (!isDrawing) return;
-      isDrawing = false;
-      this.selectionBox.style.display = 'none';
+      const onUp = (e) => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        this.selectionBox.style.display = 'none';
 
-      const imgRect = getImgBounds();
-      const endX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
-      const endY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
-      const dispW = Math.abs(endX - startX);
-      const dispH = Math.abs(endY - startY);
+        const imgRect = getImgBounds();
+        const endX = Math.max(0, Math.min(imgRect.width, e.clientX - imgRect.left));
+        const endY = Math.max(0, Math.min(imgRect.height, e.clientY - imgRect.top));
+        const dispW = Math.abs(endX - startX);
+        const dispH = Math.abs(endY - startY);
 
-      if (dispW > 15 && dispH > 15) {
-        this.openCropOverlayWindow({
-          x: Math.round(Math.min(startX, endX) / this.zoom),
-          y: Math.round(Math.min(startY, endY) / this.zoom),
-          width: Math.round(dispW / this.zoom),
-          height: Math.round(dispH / this.zoom)
-        });
-        this.setCropMode(false);
-      }
-    };
+        if (dispW > 15 && dispH > 15) {
+          this.openCropOverlayWindow({
+            x: Math.round(Math.min(startX, endX) / this.zoom),
+            y: Math.round(Math.min(startY, endY) / this.zoom),
+            width: Math.round(dispW / this.zoom),
+            height: Math.round(dispH / this.zoom)
+          });
+          this.setCropMode(false);
+        }
+      };
 
-    this.cropSurface.addEventListener('mousedown', onDown);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }
+      this.cropSurface.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+
+      this._cropCleanup = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+    }
 
   openCropOverlayWindow(cropRect) {
-      this.activeCrop = cropRect;
-      if (this.overlayDialog) this.overlayDialog.close();
+        this.activeCrop = cropRect;
+        if (this.overlayDialog) this.overlayDialog.close();
 
-      const dispCropW = Math.round(cropRect.width * this.zoom);
-      const dispCropH = Math.round(cropRect.height * this.zoom);
+        const dispCropW = Math.round(cropRect.width * this.zoom);
+        const dispCropH = Math.round(cropRect.height * this.zoom);
 
-      const leftSafe = (typeof SidePanel !== 'undefined' && SidePanel.getInstances()?.left?.isOpen)
-        ? (SidePanel.getInstances().left.width || 300)
-        : 0;
+        const leftSafe = (typeof SidePanel !== 'undefined' && SidePanel.getInstances()?.left?.isOpen)
+          ? (SidePanel.getInstances().left.width || 300)
+          : 0;
 
-      const overlayLeft = leftSafe + 60;
+        const overlayLeft = leftSafe + 60;
 
-      const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
-        ? UITools.makeDialog
-        : (opts => new DialogBox(opts));
+        const dialogMaker = (typeof UITools !== 'undefined' && typeof UITools.makeDialog === 'function')
+          ? UITools.makeDialog
+          : (opts => new DialogBox(opts));
 
-      this.overlayDialog = dialogMaker({
-        title: `Overlay [${cropRect.width}×${cropRect.height}]`,
-        size: [Math.max(340, dispCropW + 4), dispCropH + 32 + 46],
-        position: [overlayLeft, 80],
-        transparent: true,
-        noPadding: true,
-        onClose: () => {
-          this.stopFlashing();
-          this.stopStripes();
-          this.overlayDialog = null;
+        this.overlayDialog = dialogMaker({
+          title: `Overlay [${cropRect.width}×${cropRect.height}]`,
+          size: [Math.max(360, dispCropW + 4), dispCropH + 32 + 52],
+          position: [overlayLeft, 80],
+          transparent: true,
+          noPadding: true,
+          onClose: () => {
+            this.stopFlashing();
+            this.stopStripes();
+            if (this._circleCleanup) { this._circleCleanup(); this._circleCleanup = null; }
+            this.overlayDialog = null;
+          }
+        });
+
+        if (this.overlayDialog.element) {
+          this.overlayDialog.element.classList.add('fdr-overlay-dialog');
+          this.overlayDialog.element.style.background = 'transparent';
+          this.overlayDialog.element.style.backgroundColor = 'transparent';
+          this.overlayDialog.element.style.boxShadow = '0 10px 30px rgba(0,0,0,0.6)';
+          this.overlayDialog.element.style.border = '2px solid #00e676';
         }
-      });
 
-      // Enforce 100% Glass Transparency on container & content element
-      if (this.overlayDialog.element) {
-        this.overlayDialog.element.classList.add('fdr-overlay-dialog');
-        this.overlayDialog.element.style.background = 'transparent';
-        this.overlayDialog.element.style.backgroundColor = 'transparent';
-        this.overlayDialog.element.style.boxShadow = '0 10px 30px rgba(0,0,0,0.6)';
-        this.overlayDialog.element.style.border = '2px solid #00e676';
-      }
+        const content = this.overlayDialog.contentElement;
+        if (content) {
+          content.style.background = 'transparent';
+          content.style.backgroundColor = 'transparent';
+          content.style.padding = '0';
+          content.style.overflow = 'visible';
+        }
 
-      const content = this.overlayDialog.contentElement;
-      if (content) {
-        content.style.background = 'transparent';
-        content.style.backgroundColor = 'transparent';
-        content.style.padding = '0';
-        content.style.overflow = 'visible';
-      }
+        this.overlayViewport = document.createElement('div');
+        this.overlayViewport.className = 'fdr-overlay-viewport';
+        this.overlayViewport.style.width = `${dispCropW}px`;
+        this.overlayViewport.style.height = `${dispCropH}px`;
+        this.overlayViewport.style.background = 'transparent';
 
-      this.overlayViewport = document.createElement('div');
-      this.overlayViewport.className = 'fdr-overlay-viewport';
-      this.overlayViewport.style.width = `${dispCropW}px`;
-      this.overlayViewport.style.height = `${dispCropH}px`;
-      this.overlayViewport.style.background = 'transparent';
-      this.overlayViewport.style.backgroundColor = 'transparent';
+        this.overlayClippedImg = document.createElement('img');
+        this.overlayClippedImg.className = 'fdr-overlay-clipped-img';
+        this.overlayClippedImg.src = this.imageSourceUrl;
+        this.overlayClippedImg.style.opacity = `${this.currentOpacity}`;
 
-      this.overlayClippedImg = document.createElement('img');
-      this.overlayClippedImg.className = 'fdr-overlay-clipped-img';
-      this.overlayClippedImg.src = this.imageSourceUrl;
-      this.overlayClippedImg.style.opacity = `${this.currentOpacity}`;
+        this.overlaySvgLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        this.overlaySvgLayer.setAttribute('class', 'fdr-diff-svg-layer');
 
-      this.overlaySvgLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      this.overlaySvgLayer.setAttribute('class', 'fdr-diff-svg-layer');
+        this.circleDrawSurface = document.createElement('div');
+        this.circleDrawSurface.className = 'fdr-circle-draw-surface';
 
-      this.circleDrawSurface = document.createElement('div');
-      this.circleDrawSurface.className = 'fdr-circle-draw-surface';
+        this.overlayViewport.append(this.overlayClippedImg, this.overlaySvgLayer, this.circleDrawSurface);
+        content.appendChild(this.overlayViewport);
 
-      this.overlayViewport.append(this.overlayClippedImg, this.overlaySvgLayer, this.circleDrawSurface);
-      content.appendChild(this.overlayViewport);
+        const toolbar = document.createElement('div');
+        toolbar.className = 'fdr-overlay-toolbar';
 
-      // Overlay Bottom Toolbar
-      const toolbar = document.createElement('div');
-      toolbar.className = 'fdr-overlay-toolbar';
+        const stripeToolbar = document.createElement('div');
+        stripeToolbar.className = 'fdr-stripe-toolbar';
 
-      const stripeToolbar = document.createElement('div');
-      stripeToolbar.className = 'fdr-stripe-toolbar';
+        const wRange = document.createElement('input');
+        wRange.type = 'range'; wRange.min = '12'; wRange.max = '140'; wRange.value = String(this.stripeWidth);
+        wRange.style.width = '68px';
+        wRange.oninput = (e) => { this.stripeWidth = parseInt(e.target.value, 10) || 50; this._applyStripeMask(); };
 
-      const stripesBtn = document.createElement('button');
-      stripesBtn.className = 'fdr-btn fdr-btn-sm';
-      stripesBtn.innerHTML = '▤ Stripes';
+        const sRange = document.createElement('input');
+        sRange.type = 'range'; sRange.min = '0'; sRange.max = '160'; sRange.value = String(this.stripeSpeed);
+        sRange.style.width = '68px';
+        sRange.oninput = (e) => { this.stripeSpeed = parseInt(e.target.value, 10) || 0; };
 
-      const flashBtn = document.createElement('button');
-      flashBtn.className = 'fdr-btn fdr-btn-sm';
-      flashBtn.innerHTML = '⚡ Flash';
+        const revBtn = document.createElement('button');
+        revBtn.className = 'fdr-btn fdr-btn-sm';
+        revBtn.textContent = '⇄ Dir';
+        revBtn.onclick = () => { this.stripeDirection *= -1; };
 
-      const opacityGroup = document.createElement('div');
-      opacityGroup.className = 'fdr-opacity-group fdr-opacity-active';
+        stripeToolbar.append('Width', wRange, 'Speed', sRange, revBtn);
 
-      const opacitySlider = document.createElement('input');
-      opacitySlider.type = 'range';
-      opacitySlider.min = '0';
-      opacitySlider.max = '100';
-      opacitySlider.value = String(Math.round(this.currentOpacity * 100));
+        const stripesBtn = document.createElement('button');
+        stripesBtn.className = 'fdr-btn fdr-btn-sm';
+        stripesBtn.innerHTML = '▤ Stripes';
 
-      const opacityLabel = document.createElement('span');
-      opacityLabel.className = 'fdr-opacity-lbl';
-      opacityLabel.textContent = `${Math.round(this.currentOpacity * 100)}%`;
+        const flashBtn = document.createElement('button');
+        flashBtn.className = 'fdr-btn fdr-btn-sm';
+        flashBtn.innerHTML = '⚡ Flash';
 
-      opacitySlider.oninput = (e) => {
-        this.activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar);
-        const val = parseInt(e.target.value, 10);
-        opacityLabel.textContent = `${val}%`;
-        this.setOverlayOpacity(val / 100);
-      };
+        const opacityGroup = document.createElement('div');
+        opacityGroup.className = 'fdr-opacity-group fdr-opacity-active';
 
-      opacityGroup.append(opacitySlider, opacityLabel);
+        const opacitySlider = document.createElement('input');
+        opacitySlider.type = 'range';
+        opacitySlider.min = '0';
+        opacitySlider.max = '100';
+        opacitySlider.value = String(Math.round(this.currentOpacity * 100));
 
-      stripesBtn.onclick = () => {
-        this.stopFlashing();
-        flashBtn.classList.remove('active');
-        stripesBtn.classList.add('active');
-        opacityGroup.classList.remove('fdr-opacity-active');
-        opacityGroup.classList.add('fdr-opacity-inactive');
-        stripeToolbar.style.display = 'flex';
-        this.startStripes();
-      };
+        const opacityLabel = document.createElement('span');
+        opacityLabel.className = 'fdr-opacity-lbl';
+        opacityLabel.textContent = `${Math.round(this.currentOpacity * 100)}%`;
 
-      flashBtn.onclick = () => {
-        this.stopStripes();
-        stripesBtn.classList.remove('active');
-        stripeToolbar.style.display = 'none';
-        if (this.isFlashing) {
+        opacitySlider.oninput = (e) => {
+          this.activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar);
+          const val = parseInt(e.target.value, 10);
+          opacityLabel.textContent = `${val}%`;
+          this.setOverlayOpacity(val / 100);
+        };
+
+        opacityGroup.append(opacitySlider, opacityLabel);
+
+        stripesBtn.onclick = () => {
+          if (this.isStripesMode) {
+            this.activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar);
+            return;
+          }
           this.stopFlashing();
           flashBtn.classList.remove('active');
-          this.activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar);
-        } else {
+          stripesBtn.classList.add('active');
           opacityGroup.classList.remove('fdr-opacity-active');
           opacityGroup.classList.add('fdr-opacity-inactive');
-          this.startFlashing(flashBtn);
-        }
-      };
+          stripeToolbar.style.display = 'flex';
+          this.startStripes();
+        };
 
-      const diffCircleBtn = document.createElement('button');
-      diffCircleBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-accent';
-      diffCircleBtn.innerHTML = '⭕ Circle Diff';
-      diffCircleBtn.onclick = () => this.toggleCircleDiffMode();
-      this.diffCircleBtn = diffCircleBtn;
+        flashBtn.onclick = () => {
+          this.stopStripes();
+          stripesBtn.classList.remove('active');
+          stripeToolbar.style.display = 'none';
+          if (this.isFlashing) {
+            this.stopFlashing();
+            flashBtn.classList.remove('active');
+            this.activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar);
+          } else {
+            opacityGroup.classList.remove('fdr-opacity-active');
+            opacityGroup.classList.add('fdr-opacity-inactive');
+            this.startFlashing(flashBtn);
+          }
+        };
 
-      const sendStudioBtn = document.createElement('button');
-      sendStudioBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-primary';
-      sendStudioBtn.innerHTML = `🎨 Studio (${this.diffCircles.length})`;
-      sendStudioBtn.title = 'Send this comparison and marked differences into the Universal Graphic Studio';
-      sendStudioBtn.onclick = () => this.sendToGraphicStudio();
+        const diffCircleBtn = document.createElement('button');
+        diffCircleBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-accent';
+        diffCircleBtn.innerHTML = '⭕ Circle Diff';
+        diffCircleBtn.onclick = () => this.toggleCircleDiffMode();
+        this.diffCircleBtn = diffCircleBtn;
 
-      toolbar.append(stripesBtn, flashBtn, opacityGroup, diffCircleBtn, sendStudioBtn);
-      content.append(toolbar, stripeToolbar);
+        const sendStudioBtn = document.createElement('button');
+        sendStudioBtn.className = 'fdr-btn fdr-btn-sm fdr-btn-primary';
+        sendStudioBtn.innerHTML = `🎨 Studio (${this.diffCircles.length})`;
+        sendStudioBtn.title = 'Send this comparison and marked differences into the Universal Graphic Studio';
+        sendStudioBtn.onclick = () => this.sendToGraphicStudio();
+        this.sendStudioBtn = sendStudioBtn;
 
-      this.updateOverlayGeometry();
-      this._bindCircleDrawEvents();
-    }
+        toolbar.append(stripesBtn, flashBtn, opacityGroup, diffCircleBtn, sendStudioBtn);
+        content.append(toolbar, stripeToolbar);
+
+        this.updateOverlayGeometry();
+        this._bindCircleDrawEvents();
+        this.renderDiffMarkers();
+      }
   activateOpacityMode(opacityGroup, stripesBtn, flashBtn, stripeToolbar) {
     this.stopFlashing();
     this.stopStripes();
@@ -796,66 +828,71 @@ class QuoraToys {
   }
 
   _bindCircleDrawEvents() {
-    let p1 = null;
-    let isDrawing = false;
-    let previewGroup = null;
+      if (this._circleCleanup) { this._circleCleanup(); this._circleCleanup = null; }
+      let p1 = null;
+      let isDrawing = false;
+      let previewGroup = null;
 
-    const onDown = (e) => {
-      if (!this.isCircleDiffMode) return;
-      const rect = this.overlayViewport.getBoundingClientRect();
-      p1 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      isDrawing = true;
-      previewGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      this.overlaySvgLayer.appendChild(previewGroup);
-      e.preventDefault();
-    };
+      const onDown = (e) => {
+        if (!this.isCircleDiffMode) return;
+        const rect = this.overlayViewport.getBoundingClientRect();
+        p1 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        isDrawing = true;
+        previewGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        this.overlaySvgLayer.appendChild(previewGroup);
+        e.preventDefault();
+      };
 
-    const onMove = (e) => {
-      if (!isDrawing || !p1) return;
-      const rect = this.overlayViewport.getBoundingClientRect();
-      const p2 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      const diam = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      const radius = diam / 2;
-      const midX = (p1.x + p2.x) / 2;
-      const midY = (p1.y + p2.y) / 2;
-
-      previewGroup.innerHTML = `
-        <circle cx="${midX}" cy="${midY}" r="${radius}" fill="rgba(0, 230, 118, 0.2)" stroke="${this.solutionOutlineColor}" stroke-width="${this.solutionOutlineWidth}" stroke-dasharray="4,3" />
-      `;
-    };
-
-    const onUp = (e) => {
-      if (!isDrawing || !p1) return;
-      isDrawing = false;
-      const rect = this.overlayViewport.getBoundingClientRect();
-      const p2 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-      if (previewGroup) previewGroup.remove();
-
-      const diam = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      if (diam >= 8) {
+      const onMove = (e) => {
+        if (!isDrawing || !p1) return;
+        const rect = this.overlayViewport.getBoundingClientRect();
+        const p2 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        const diam = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const radius = diam / 2;
         const midX = (p1.x + p2.x) / 2;
         const midY = (p1.y + p2.y) / 2;
-        const diffRecord = {
-          id: 'diff_' + Date.now(),
-          cropX: midX / this.zoom,
-          cropY: midY / this.zoom,
-          radius: (diam / 2) / this.zoom,
-          dragX: midX / this.zoom,
-          dragY: midY / this.zoom,
-          color: this.solutionOutlineColor
-        };
-        this.diffCircles.push(diffRecord);
-        this.selectedDiffId = diffRecord.id;
-        this.renderDiffMarkers();
-        if (this.solutionDialog) this.renderSolutionCanvas();
-      }
-    };
 
-    this.circleDrawSurface.addEventListener('mousedown', onDown);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }
+        previewGroup.innerHTML = `
+          <circle cx="${midX}" cy="${midY}" r="${radius}" fill="rgba(0, 230, 118, 0.2)" stroke="${this.solutionOutlineColor}" stroke-width="${this.solutionOutlineWidth}" stroke-dasharray="4,3" />
+        `;
+      };
 
+      const onUp = (e) => {
+        if (!isDrawing || !p1) return;
+        isDrawing = false;
+        const rect = this.overlayViewport.getBoundingClientRect();
+        const p2 = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        if (previewGroup) previewGroup.remove();
+
+        const diam = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (diam >= 8) {
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+          const diffRecord = {
+            id: 'diff_' + Date.now(),
+            cropX: midX / this.zoom,
+            cropY: midY / this.zoom,
+            radius: (diam / 2) / this.zoom,
+            dragX: midX / this.zoom,
+            dragY: midY / this.zoom,
+            color: this.solutionOutlineColor
+          };
+          this.diffCircles.push(diffRecord);
+          this.selectedDiffId = diffRecord.id;
+          this.renderDiffMarkers();
+          if (this.solutionDialog) this.renderSolutionCanvas();
+        }
+      };
+
+      this.circleDrawSurface.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+
+      this._circleCleanup = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+    }
   undoLastDiff() {
     if (this.diffCircles.length > 0) {
       this.diffCircles.pop();
@@ -885,23 +922,25 @@ class QuoraToys {
   }
 
   renderDiffMarkers() {
-    if (!this.overlaySvgLayer) return;
-    this.overlaySvgLayer.innerHTML = '';
-    this.diffCircles.forEach((diff, idx) => {
-      const cx = diff.cropX * this.zoom;
-      const cy = diff.cropY * this.zoom;
-      const r = diff.radius * this.zoom;
-      const col = diff.color || this.solutionOutlineColor;
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(0, 230, 118, 0.15)" stroke="${col}" stroke-width="${this.solutionOutlineWidth}" />
-        <circle cx="${cx}" cy="${cy}" r="2" fill="${col}" />
-        <text x="${cx + r + 4}" y="${cy + 4}" font-family="monospace" font-size="11" font-weight="bold" fill="${col}">#${idx + 1}</text>
-      `;
-      this.overlaySvgLayer.appendChild(g);
-    });
-  }
-
+      if (this.sendStudioBtn) {
+        this.sendStudioBtn.innerHTML = `🎨 Studio (${this.diffCircles.length})`;
+      }
+      if (!this.overlaySvgLayer) return;
+      this.overlaySvgLayer.innerHTML = '';
+      this.diffCircles.forEach((diff, idx) => {
+        const cx = diff.cropX * this.zoom;
+        const cy = diff.cropY * this.zoom;
+        const r = diff.radius * this.zoom;
+        const col = diff.color || this.solutionOutlineColor;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.innerHTML = `
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(0, 230, 118, 0.15)" stroke="${col}" stroke-width="${this.solutionOutlineWidth}" />
+          <circle cx="${cx}" cy="${cy}" r="2" fill="${col}" />
+          <text x="${cx + r + 4}" y="${cy + 4}" font-family="monospace" font-size="11" font-weight="bold" fill="${col}">#${idx + 1}</text>
+        `;
+        this.overlaySvgLayer.appendChild(g);
+      });
+    }
   _getCanvasTransform() {
     const crop = this.activeCrop || { x: 0, y: 0, width: this.naturalWidth, height: this.naturalHeight };
     const w = crop.width;
@@ -1239,6 +1278,65 @@ class QuoraToys {
     ctx.drawImage(img, drawX, drawY);
     ctx.restore();
   }
+
+  _ensureStyles() {
+      if (typeof applyCss !== 'function') return;
+      applyCss(`
+        .fdr-welcome-screen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:28px 20px; overflow-y:auto; color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; }
+        .fdr-brand-banner { display:flex; align-items:center; gap:10px; }
+        .fdr-brand-icon { font-size:26px; }
+        .fdr-brand-title { font-size:22px; font-weight:800; color:#f8fafc; display:flex; align-items:center; gap:8px; }
+        .fdr-brand-badge { font-size:11px; font-weight:700; color:#00e676; background:rgba(0,230,118,0.14); border:1px solid rgba(0,230,118,0.4); border-radius:12px; padding:2px 9px; }
+        .fdr-dropzone { max-width:600px; width:100%; background:rgba(15,23,42,0.85); border:2px dashed rgba(0,242,254,0.4); border-radius:16px; padding:26px 22px; text-align:center; cursor:pointer; transition:border-color 0.16s ease, box-shadow 0.16s ease; }
+        .fdr-dropzone:hover, .fdr-dropzone.drag-active { border-color:#00e676; box-shadow:0 0 28px rgba(0,230,118,0.22); }
+        .fdr-dropzone-icon { font-size:38px; margin-bottom:8px; }
+        .fdr-dropzone-title { font-size:17px; font-weight:800; color:#f8fafc; margin-bottom:6px; }
+        .fdr-dropzone-subtitle { font-size:12.5px; color:#94a3b8; line-height:1.55; margin-bottom:16px; }
+        .fdr-dropzone-actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+        .fdr-docs-card { max-width:600px; width:100%; background:rgba(15,23,42,0.72); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px 16px; font-size:12px; color:#cbd5e1; line-height:1.55; }
+        .fdr-docs-header { font-weight:800; color:#00f2fe; margin-bottom:6px; }
+        .fdr-btn { background:rgba(255,255,255,0.06); color:#e2e8f0; border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.14s ease; }
+        .fdr-btn:hover { background:rgba(0,242,254,0.16); border-color:#00f2fe; color:#fff; }
+        .fdr-btn.active { background:rgba(0,230,118,0.22); border-color:#00e676; color:#00e676; }
+        .fdr-btn-sm { padding:4px 9px; font-size:11px; border-radius:7px; }
+        .fdr-btn-primary { background:#238636; border-color:#2ea043; color:#fff; }
+        .fdr-btn-primary:hover { background:#2ea043; }
+        .fdr-btn-accent { background:rgba(0,230,118,0.14); border-color:rgba(0,230,118,0.5); color:#00e676; }
+        .fdr-window-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; background:rgba(15,23,42,0.96); border-bottom:1px solid rgba(255,255,255,0.1); flex-shrink:0; }
+        .fdr-toolbar-group { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+        .fdr-image-viewport { position:relative; flex:1; overflow:auto; background:#070a13; display:flex; align-items:flex-start; justify-content:flex-start; user-select:none; }
+        .fdr-main-image { display:block; pointer-events:none; user-select:none; }
+        .fdr-crop-surface { position:absolute; inset:0; cursor:crosshair; z-index:10; }
+        .fdr-selection-box { display:none; position:fixed; border:2px dashed #00e676; background:rgba(0,230,118,0.16); pointer-events:none; z-index:2147483640; box-sizing:border-box; }
+        .fdr-selection-tooltip { position:absolute; top:-24px; left:0; background:rgba(7,10,19,0.94); color:#00e676; border:1px solid #00e676; border-radius:6px; padding:1px 7px; font-family:monospace; font-size:11px; font-weight:700; white-space:nowrap; }
+        .fdr-overlay-viewport { position:relative; overflow:hidden; user-select:none; }
+        .fdr-overlay-clipped-img { position:absolute; top:0; left:0; pointer-events:none; user-select:none; }
+        .fdr-diff-svg-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:12; overflow:visible; }
+        .fdr-circle-draw-surface { position:absolute; inset:0; display:none; cursor:crosshair; z-index:20; }
+        .fdr-overlay-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:6px 8px; background:rgba(11,17,32,0.95); border-top:1px solid rgba(255,255,255,0.12); }
+        .fdr-stripe-toolbar { display:none; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 8px; background:rgba(7,10,19,0.96); border-top:1px solid rgba(0,242,254,0.22); font-family:monospace; font-size:10.5px; color:#94a3b8; }
+        .fdr-opacity-group { display:inline-flex; align-items:center; gap:5px; }
+        .fdr-opacity-inactive { opacity:0.45; }
+        .fdr-opacity-lbl { font-family:monospace; font-size:10.5px; color:#00f2fe; min-width:30px; }
+        .fdr-solution-studio { display:flex; flex-direction:column; width:100%; height:100%; background:#070a13; }
+        .fdr-solution-toolbar { display:flex; align-items:center; gap:8px; padding:7px 10px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.1); }
+        .fdr-solution-viewport { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:16px; }
+        .fdr-solution-canvas { max-width:100%; height:auto; display:block; }
+      `, 'QuoraToysSpotDiffStyles');
+    }
+
+  destroy() {
+      this.stopFlashing();
+      this.stopStripes();
+      if (this._cropCleanup) { this._cropCleanup(); this._cropCleanup = null; }
+      if (this._circleCleanup) { this._circleCleanup(); this._circleCleanup = null; }
+      (this._cleanups || []).forEach(fn => { try { fn(); } catch (e) {} });
+      this._cleanups = [];
+      [this.overlayDialog, this.solutionDialog, this.helpDialog, this.mainDialog].forEach(dlg => {
+        try { dlg?.close?.(); } catch (e) {}
+      });
+      this.overlayDialog = this.solutionDialog = this.helpDialog = this.mainDialog = null;
+    }
 }
 
 globalThis.QuoraToys = QuoraToys;

@@ -631,90 +631,103 @@ class StudioGeometry {
     }
 
   static computeExportBounds(stageState, measureTextFn = null) {
-        if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
-          return {
-            x: Math.round(stageState.exportRect.x),
-            y: Math.round(stageState.exportRect.y),
-            width: Math.round(stageState.exportRect.width),
-            height: Math.round(stageState.exportRect.height),
-            isCustom: true
+          if (stageState.exportRect && stageState.exportRect.width > 10 && stageState.exportRect.height > 10) {
+            return {
+              x: Math.round(stageState.exportRect.x),
+              y: Math.round(stageState.exportRect.y),
+              width: Math.round(stageState.exportRect.width),
+              height: Math.round(stageState.exportRect.height),
+              isCustom: true
+            };
+          }
+
+          let hasContent = false;
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          const expand = (x1, y1, x2, y2) => {
+            hasContent = true;
+            minX = Math.min(minX, x1, x2);
+            minY = Math.min(minY, y1, y2);
+            maxX = Math.max(maxX, x1, x2);
+            maxY = Math.max(maxY, y1, y2);
           };
-        }
 
-        let hasContent = false;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const expand = (x1, y1, x2, y2) => {
-          hasContent = true;
-          minX = Math.min(minX, x1, x2);
-          minY = Math.min(minY, y1, y2);
-          maxX = Math.max(maxX, x1, x2);
-          maxY = Math.max(maxY, y1, y2);
-        };
+          (stageState.placedImages || []).forEach(plate => {
+            expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
+          });
 
-        (stageState.placedImages || []).forEach(plate => {
-          expand(plate.x, plate.y, plate.x + plate.width, plate.y + plate.height);
-        });
+          (stageState.diffCallouts || []).forEach(diff => {
+            const r = (diff.radius || 16) + 16;
+            expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
+          });
 
-        (stageState.diffCallouts || []).forEach(diff => {
-          const r = (diff.radius || 16) + 16;
-          expand(diff.cropX - r, diff.cropY - r, diff.cropX + r, diff.cropY + r);
-        });
-
-        (stageState.annotations || []).forEach(ann => {
-          if (ann.type === 'curve' && ann.beziers) {
-            const pad = (ann.strokeWidth || 4) + 18;
-            ann.beziers.forEach(seg => {
-              for (let t = 0; t <= 1.0001; t += 0.1) {
-                const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
-                expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+          (stageState.annotations || []).forEach(ann => {
+            if (ann.type === 'curve' && ann.beziers) {
+              const pad = (ann.strokeWidth || 4) + 18;
+              ann.beziers.forEach(seg => {
+                for (let t = 0; t <= 1.0001; t += 0.1) {
+                  const pt = StudioGeometry.evalCubicBezier(seg, Math.min(1, t));
+                  expand(pt[0] - pad, pt[1] - pad, pt[0] + pad, pt[1] + pad);
+                }
+              });
+              if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
+                let anchor, exitVec;
+                if (ann.isClosed) {
+                  let cx = 0, cy = 0, bestPt = ann.beziers[0][0];
+                  ann.beziers.forEach(seg => {
+                    cx += seg[0][0]; cy += seg[0][1];
+                    if (seg[0][0] > bestPt[0]) bestPt = seg[0];
+                  });
+                  cx /= ann.beziers.length; cy /= ann.beziers.length;
+                  anchor = bestPt;
+                  const ov = [bestPt[0] - cx, bestPt[1] - cy];
+                  exitVec = Math.hypot(ov[0], ov[1]) > 1e-2 ? ov : [1, 0];
+                } else {
+                  const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
+                  const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
+                  anchor = isAtTail ? termSeg[3] : termSeg[0];
+                  exitVec = isAtTail
+                    ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
+                    : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+                }
+                const fontS = ann.fontSize || stageState.fontSize || 20;
+                const fontF = ann.fontFamily || stageState.fontFamily;
+                const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
+                const placement = StudioGeometry.computeTextBoxPlacement(
+                  anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
+                  ann.manualEdge ? ann.connectEdge : null
+                );
+                expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
               }
-            });
-            if (ann.text && ann.text.trim() && ann.beziers.length > 0) {
-              const isAtTail = (ann.textEnd === 'end' || (ann.textEnd !== 'tip' && ann.textEnd !== 'start'));
-              const termSeg = isAtTail ? ann.beziers[ann.beziers.length - 1] : ann.beziers[0];
-              const anchor = isAtTail ? termSeg[3] : termSeg[0];
-              const exitVec = isAtTail
-                ? [termSeg[3][0] - termSeg[2][0], termSeg[3][1] - termSeg[2][1]]
-                : [termSeg[0][0] - termSeg[1][0], termSeg[0][1] - termSeg[1][1]];
+            } else if (ann.type === 'text_badge') {
               const fontS = ann.fontSize || stageState.fontSize || 20;
               const fontF = ann.fontFamily || stageState.fontFamily;
-              const bounds = measureTextFn ? measureTextFn(ann.text, fontS, fontF) : { maxW: 160, totalH: 36 };
-              const placement = StudioGeometry.computeTextBoxPlacement(
-                anchor, exitVec, bounds.maxW + 16, bounds.totalH + 8,
-                ann.manualEdge ? ann.connectEdge : null
-              );
-              expand(placement.posX - 12, placement.posY - 12, placement.posX + bounds.maxW + 28, placement.posY + bounds.totalH + 20);
+              const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
+              expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
+            } else if (ann.type === 'circle_callout') {
+              expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
+            } else if (ann.type === 'box_callout') {
+              expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
+            } else if (ann.type === 'paint') {
+              if (ann.points) {
+                const r = (ann.width || 32) / 2 + 6;
+                ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
+              } else if (ann.bounds) {
+                const b = ann.bounds;
+                if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
+                else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
+              }
             }
-          } else if (ann.type === 'text_badge') {
-            const fontS = ann.fontSize || stageState.fontSize || 20;
-            const fontF = ann.fontFamily || stageState.fontFamily;
-            const bounds = measureTextFn ? measureTextFn(ann.text || '', fontS, fontF) : { maxW: 140, totalH: 32 };
-            expand(ann.x - 10, ann.y - 10, ann.x + bounds.maxW + 26, ann.y + bounds.totalH + 18);
-          } else if (ann.type === 'circle_callout') {
-            expand(ann.cx - ann.rx - 14, ann.cy - ann.ry - 14, ann.cx + ann.rx + 14, ann.cy + ann.ry + 14);
-          } else if (ann.type === 'box_callout') {
-            expand(ann.x - 14, ann.y - 14, ann.x + ann.w + 14, ann.y + ann.h + 14);
-          } else if (ann.type === 'paint') {
-            if (ann.points) {
-              const r = (ann.width || 32) / 2 + 6;
-              ann.points.forEach(p => expand(p[0] - r, p[1] - r, p[0] + r, p[1] + r));
-            } else if (ann.bounds) {
-              const b = ann.bounds;
-              if (b.w !== undefined) expand(b.x, b.y, b.x + b.w, b.y + b.h);
-              else if (b.rx !== undefined) expand(b.cx - b.rx, b.cy - b.ry, b.cx + b.rx, b.cy + b.ry);
-            }
-          }
-        });
+          });
 
-        if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
+          if (!hasContent) return { x: 0, y: 0, width: 800, height: 500, isCustom: false };
 
-        const margin = 16;
-        const x = Math.floor(minX - margin);
-        const y = Math.floor(minY - margin);
-        const width = Math.max(120, Math.ceil(maxX + margin) - x);
-        const height = Math.max(80, Math.ceil(maxY + margin) - y);
-        return { x, y, width, height, isCustom: false };
-      }
+          const margin = 16;
+          const x = Math.floor(minX - margin);
+          const y = Math.floor(minY - margin);
+          const width = Math.max(120, Math.ceil(maxX + margin) - x);
+          const height = Math.max(80, Math.ceil(maxY + margin) - y);
+          return { x, y, width, height, isCustom: false };
+        }
   static computeIncomingDir(points, tipIdx, lookbackPx = 18) {
       if (!points || tipIdx <= 0) return null;
       const tip = points[tipIdx];
@@ -775,50 +788,52 @@ class StudioGeometry {
       return a;
     }
 
-  static setVertexCuspState(vertices, knotIdx, makeCusp, smoothOutDir = null) {
-      if (!vertices || knotIdx <= 0 || knotIdx >= vertices.length - 1) return false;
-      const v = vertices[knotIdx];
-      if (!v) return false;
+  static setVertexCuspState(vertices, knotIdx, makeCusp, smoothOutDir = null, isClosed = false) {
+        if (!vertices || vertices.length < 2) return false;
+        const closed = Boolean(isClosed && vertices.length >= 3);
+        if (knotIdx < 0 || knotIdx >= vertices.length) return false;
+        if (!closed && (knotIdx === 0 || knotIdx === vertices.length - 1)) return false;
+        const v = vertices[knotIdx];
+        if (!v) return false;
 
-      const pt = v.point;
-      const prevDir = v.controlPoints?.[0] ? StudioGeometry.normalize([v.controlPoints[0][0] - pt[0], v.controlPoints[0][1] - pt[1]]) : [-1, 0];
-      const nextDir = v.controlPoints?.[1] ? StudioGeometry.normalize([v.controlPoints[1][0] - pt[0], v.controlPoints[1][1] - pt[1]]) : [1, 0];
+        const pt = v.point;
+        const prevDir = v.controlPoints?.[0] ? StudioGeometry.normalize([v.controlPoints[0][0] - pt[0], v.controlPoints[0][1] - pt[1]]) : [-1, 0];
+        const nextDir = v.controlPoints?.[1] ? StudioGeometry.normalize([v.controlPoints[1][0] - pt[0], v.controlPoints[1][1] - pt[1]]) : [1, 0];
 
-      if (makeCusp) {
-        v.isCusp = true;
-        v.tangentAngleOffset = 0;
-        v.isExplicitTangent = false;
-        if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
-          UpdateControlPoints.computeNaturalBaselines(vertices, 8);
-        }
-        v.cuspInAngleOffset = StudioGeometry.signedAngle(v._naturalInTangent || [-1, 0], prevDir);
-        v.cuspOutAngleOffset = StudioGeometry.signedAngle(v._naturalOutTangent || [1, 0], nextDir);
-        return true;
-      }
-
-      v.isCusp = false;
-      v.cuspInAngleOffset = 0;
-      v.cuspOutAngleOffset = 0;
-      if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
-        UpdateControlPoints.computeNaturalBaselines(vertices, 8);
-      }
-
-      if (smoothOutDir) {
-        const offset = StudioGeometry.signedAngle(v._naturalTangent || [1, 0], smoothOutDir);
-        if (Math.abs(offset) < 0.087) {
+        if (makeCusp) {
+          v.isCusp = true;
           v.tangentAngleOffset = 0;
           v.isExplicitTangent = false;
-        } else {
-          v.tangentAngleOffset = offset;
-          v.isExplicitTangent = true;
+          if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
+            UpdateControlPoints.computeNaturalBaselines(vertices, 8, closed);
+          }
+          v.cuspInAngleOffset = StudioGeometry.signedAngle(v._naturalInTangent || [-1, 0], prevDir);
+          v.cuspOutAngleOffset = StudioGeometry.signedAngle(v._naturalOutTangent || [1, 0], nextDir);
+          return true;
         }
-      } else {
-        v.tangentAngleOffset = 0;
-        v.isExplicitTangent = false;
-      }
-      return true;
-    }
 
+        v.isCusp = false;
+        v.cuspInAngleOffset = 0;
+        v.cuspOutAngleOffset = 0;
+        if (typeof UpdateControlPoints !== 'undefined' && typeof UpdateControlPoints.computeNaturalBaselines === 'function') {
+          UpdateControlPoints.computeNaturalBaselines(vertices, 8, closed);
+        }
+
+        if (smoothOutDir) {
+          const offset = StudioGeometry.signedAngle(v._naturalTangent || [1, 0], smoothOutDir);
+          if (Math.abs(offset) < 0.087) {
+            v.tangentAngleOffset = 0;
+            v.isExplicitTangent = false;
+          } else {
+            v.tangentAngleOffset = offset;
+            v.isExplicitTangent = true;
+          }
+        } else {
+          v.tangentAngleOffset = 0;
+          v.isExplicitTangent = false;
+        }
+        return true;
+      }
   static computeTerminalMarker(p0, exitTangent, strokeWidth = 3.2, zoomScale = 1.0, arrowStyle = 'concave') {
         const z = Math.max(0.1, zoomScale || 1.0);
         const ux = exitTangent[0];

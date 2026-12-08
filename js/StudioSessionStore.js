@@ -129,155 +129,156 @@ class StudioSessionStore {
   }
 
   static serializeStudio(studio) {
-    if (!studio) return null;
-    studio.layersExport?.syncZOrder();
+      if (!studio) return null;
+      studio.layersExport?.syncZOrder();
 
-    return {
-      version: 1,
-      app: 'QuoraToys-MinimalStudio',
-      savedAt: Date.now(),
-      zoom: studio.zoom || 1.0,
-      panX: studio.panX || 0,
-      panY: studio.panY || 0,
-      previewBg: studio.previewBg || 'alpha',
-      previewColor: studio.previewColor || 'rgb(15, 23, 42)',
-      exportRect: studio.exportRect ? { ...studio.exportRect } : null,
-      zOrder: (studio.zOrder || []).map(z => ({ kind: z.kind, id: z.id })),
-      plates: (studio.plates || []).map(p => ({
-        id: p.id,
-        x: p.x,
-        y: p.y,
-        width: p.width,
-        height: p.height,
-        aspect: p.aspect,
-        hasAlpha: Boolean(p.hasAlpha),
-        showMask: Boolean(p.showMask),
-        _hidden: Boolean(p._hidden),
-        roleOverride: p.roleOverride || null,
-        backdropFill: p.backdropFill || null,
-        isCropped: Boolean(p.isCropped),
-        initialDisplaySize: p.initialDisplaySize ? { ...p.initialDisplaySize } : null,
-        hueInfo: p.hueInfo ? { ...p.hueInfo } : null,
-        removeInfo: p.removeInfo ? {
-          ...p.removeInfo,
-          seedRgb: p.removeInfo.seedRgb?.slice() || null,
-          seedPt: p.removeInfo.seedPt?.slice() || null
-        } : null,
-        recolorInfo: p.recolorInfo ? { ...p.recolorInfo } : null,
-        mattingInfo: p.mattingInfo ? {
-          b1: p.mattingInfo.b1?.slice() || null,
-          b2: p.mattingInfo.b2?.slice() || null
-        } : null,
-        stereogramInfo: p.stereogramInfo ? {
-          ...p.stereogramInfo,
-          palette: Array.isArray(p.stereogramInfo.palette) ? p.stereogramInfo.palette.map(c => c.slice()) : []
-        } : null,
-        imgSrc: StudioSessionStore._mediaToDataUrl(p.img),
-        originalImgSrc: (p.originalImg && p.originalImg !== p.img)
-          ? StudioSessionStore._mediaToDataUrl(p.originalImg) : null,
-        initialOriginalImgSrc: (p.initialOriginalImg && p.initialOriginalImg !== p.originalImg && p.initialOriginalImg !== p.img)
-          ? StudioSessionStore._mediaToDataUrl(p.initialOriginalImg) : null,
-        garbageMask: p.garbageMask ? {
-          w: p.garbageMask.w,
-          h: p.garbageMask.h,
-          invert: Boolean(p.garbageMask.invert),
-          color: p.garbageMask.color || 'rgb(255, 45, 130)',
-          sourceType: p.garbageMask.sourceType || null,
-          canvasSrc: StudioSessionStore._mediaToDataUrl(p.garbageMask.canvas)
-        } : null
-      })),
-      annotations: (studio.annotations || []).map(a => {
-        const c = studio.vector ? studio.vector.cloneAnnotation(a) : { ...a };
-        delete c._isEditingText;
-        return c;
-      })
-    };
-  }
+      return {
+        version: 1,
+        app: 'QuoraToys-MinimalStudio',
+        savedAt: Date.now(),
+        zoom: studio.zoom || 1.0,
+        panX: studio.panX || 0,
+        panY: studio.panY || 0,
+        previewBg: studio.previewBg || 'alpha',
+        previewColor: studio.previewColor || 'rgb(15, 23, 42)',
+        exportRect: studio.exportRect ? { ...studio.exportRect } : null,
+        zOrder: (studio.zOrder || []).map(z => ({ kind: z.kind, id: z.id })),
+        plates: (studio.plates || []).map(p => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          width: p.width,
+          height: p.height,
+          aspect: p.aspect,
+          hasAlpha: Boolean(p.hasAlpha),
+          showMask: Boolean(p.showMask),
+          _hidden: Boolean(p._hidden),
+          roleOverride: p.roleOverride || null,
+          backdropFill: p.backdropFill || null,
+          isCropped: Boolean(p.isCropped),
+          initialDisplaySize: p.initialDisplaySize ? { ...p.initialDisplaySize } : null,
+          hueInfo: p.hueInfo ? { ...p.hueInfo } : null,
+          removeInfo: p.removeInfo ? {
+            ...p.removeInfo,
+            seedRgb: p.removeInfo.seedRgb?.slice() || null,
+            seedPt: p.removeInfo.seedPt?.slice() || null
+          } : null,
+          recolorInfo: p.recolorInfo ? { ...p.recolorInfo } : null,
+          mattingInfo: p.mattingInfo ? {
+            b1: p.mattingInfo.b1?.slice() || null,
+            b2: p.mattingInfo.b2?.slice() || null
+          } : null,
+          stereogramInfo: p.stereogramInfo ? {
+            ...p.stereogramInfo,
+            palette: Array.isArray(p.stereogramInfo.palette) ? p.stereogramInfo.palette.map(c => c.slice()) : []
+          } : null,
+          slices: Array.isArray(p.slices) ? p.slices.map(sl => ({ ...sl })) : [],
+          imgSrc: StudioSessionStore._mediaToDataUrl(p.img),
+          originalImgSrc: (p.originalImg && p.originalImg !== p.img)
+            ? StudioSessionStore._mediaToDataUrl(p.originalImg) : null,
+          initialOriginalImgSrc: (p.initialOriginalImg && p.initialOriginalImg !== p.originalImg && p.initialOriginalImg !== p.img)
+            ? StudioSessionStore._mediaToDataUrl(p.initialOriginalImg) : null,
+          garbageMask: p.garbageMask ? {
+            w: p.garbageMask.w,
+            h: p.garbageMask.h,
+            invert: Boolean(p.garbageMask.invert),
+            color: p.garbageMask.color || 'rgb(255, 45, 130)',
+            sourceType: p.garbageMask.sourceType || null,
+            canvasSrc: StudioSessionStore._mediaToDataUrl(p.garbageMask.canvas)
+          } : null
+        })),
+        annotations: (studio.annotations || []).map(a => {
+          const c = studio.vector ? studio.vector.cloneAnnotation(a) : { ...a };
+          delete c._isEditingText;
+          return c;
+        })
+      };
+    }
 
   static async hydrateStudio(studio, data, options = {}) {
-    if (!studio || !data || (!Array.isArray(data.plates) && !Array.isArray(data.annotations))) {
-      return false;
-    }
-    if (options.pushUndo) {
-      studio._pushHistory('Open Project');
-    }
+      if (!studio || !data || (!Array.isArray(data.plates) && !Array.isArray(data.annotations))) {
+        return false;
+      }
+      if (options.pushUndo) {
+        studio._pushHistory('Open Project');
+      }
 
-    const hydratedPlates = (await Promise.all((data.plates || []).map(async (raw) => {
-      const img = await StudioSessionStore._dataUrlToImage(raw.imgSrc);
-      if (!img) return null;
-      const originalImg = raw.originalImgSrc ? (await StudioSessionStore._dataUrlToImage(raw.originalImgSrc) || img) : img;
-      const initialOriginalImg = raw.initialOriginalImgSrc ? (await StudioSessionStore._dataUrlToImage(raw.initialOriginalImgSrc) || undefined) : undefined;
+      const hydratedPlates = (await Promise.all((data.plates || []).map(async (raw) => {
+        const img = await StudioSessionStore._dataUrlToImage(raw.imgSrc);
+        if (!img) return null;
+        const originalImg = raw.originalImgSrc ? (await StudioSessionStore._dataUrlToImage(raw.originalImgSrc) || img) : img;
+        const initialOriginalImg = raw.initialOriginalImgSrc ? (await StudioSessionStore._dataUrlToImage(raw.initialOriginalImgSrc) || undefined) : undefined;
 
-      let garbageMask = null;
-      if (raw.garbageMask?.canvasSrc) {
-        const maskCanvas = await StudioSessionStore._dataUrlToCanvas(raw.garbageMask.canvasSrc, raw.garbageMask.w, raw.garbageMask.h);
-        if (maskCanvas) {
-          garbageMask = {
-            canvas: maskCanvas,
-            w: maskCanvas.width,
-            h: maskCanvas.height,
-            invert: Boolean(raw.garbageMask.invert),
-            color: raw.garbageMask.color || 'rgb(255, 45, 130)',
-            sourceType: raw.garbageMask.sourceType || null
-          };
+        let garbageMask = null;
+        if (raw.garbageMask?.canvasSrc) {
+          const maskCanvas = await StudioSessionStore._dataUrlToCanvas(raw.garbageMask.canvasSrc, raw.garbageMask.w, raw.garbageMask.h);
+          if (maskCanvas) {
+            garbageMask = {
+              canvas: maskCanvas,
+              w: maskCanvas.width,
+              h: maskCanvas.height,
+              invert: Boolean(raw.garbageMask.invert),
+              color: raw.garbageMask.color || 'rgb(255, 45, 130)',
+              sourceType: raw.garbageMask.sourceType || null
+            };
+          }
+        }
+
+        const plate = {
+          id: raw.id || ('plate_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+          img,
+          originalImg,
+          x: Math.round(raw.x || 0),
+          y: Math.round(raw.y || 0),
+          width: Math.max(20, Math.round(raw.width || img.naturalWidth || img.width || 200)),
+          height: Math.max(20, Math.round(raw.height || img.naturalHeight || img.height || 150)),
+          aspect: raw.aspect || ((raw.width || 200) / Math.max(1, raw.height || 150)),
+          hasAlpha: Boolean(raw.hasAlpha),
+          showMask: Boolean(raw.showMask),
+          _hidden: Boolean(raw._hidden),
+          roleOverride: raw.roleOverride || null,
+          backdropFill: raw.backdropFill || null,
+          isCropped: Boolean(raw.isCropped),
+          initialDisplaySize: raw.initialDisplaySize ? { ...raw.initialDisplaySize } : null,
+          hueInfo: raw.hueInfo ? { ...raw.hueInfo } : null,
+          removeInfo: raw.removeInfo ? { ...raw.removeInfo } : null,
+          recolorInfo: raw.recolorInfo ? { ...raw.recolorInfo } : null,
+          mattingInfo: raw.mattingInfo ? { ...raw.mattingInfo } : null,
+          stereogramInfo: raw.stereogramInfo ? { ...raw.stereogramInfo } : null,
+          slices: Array.isArray(raw.slices) ? raw.slices.map(sl => ({ ...sl })) : [],
+          garbageMask
+        };
+        if (initialOriginalImg) plate.initialOriginalImg = initialOriginalImg;
+        return plate;
+      }))).filter(Boolean);
+
+      studio.plates = hydratedPlates;
+      studio.annotations = (data.annotations || []).map(a =>
+        studio.vector ? studio.vector.cloneAnnotation(a) : { ...a }
+      );
+      studio.zOrder = Array.isArray(data.zOrder) ? data.zOrder.map(z => ({ kind: z.kind, id: z.id })) : [];
+      studio.exportRect = data.exportRect ? { ...data.exportRect } : null;
+      studio.selectedId = null;
+      studio.selectedAnnId = null;
+      studio.activeKnotIdx = 0;
+
+      if (!options.preserveCamera) {
+        studio.zoom = typeof data.zoom === 'number' ? data.zoom : 1.0;
+        studio.panX = typeof data.panX === 'number' ? data.panX : 0;
+        studio.panY = typeof data.panY === 'number' ? data.panY : 0;
+        if (data.previewColor) {
+          studio.previewColor = data.previewColor;
+          if (studio.colorSwatchDot) studio.colorSwatchDot.style.background = data.previewColor;
+        }
+        if (data.previewBg) {
+          studio._setPreviewBg(data.previewBg, false);
         }
       }
 
-      const plate = {
-        id: raw.id || ('plate_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        img,
-        originalImg,
-        x: Math.round(raw.x || 0),
-        y: Math.round(raw.y || 0),
-        width: Math.max(20, Math.round(raw.width || img.naturalWidth || img.width || 200)),
-        height: Math.max(20, Math.round(raw.height || img.naturalHeight || img.height || 150)),
-        aspect: raw.aspect || ((raw.width || 200) / Math.max(1, raw.height || 150)),
-        hasAlpha: Boolean(raw.hasAlpha),
-        showMask: Boolean(raw.showMask),
-        _hidden: Boolean(raw._hidden),
-        roleOverride: raw.roleOverride || null,
-        backdropFill: raw.backdropFill || null,
-        isCropped: Boolean(raw.isCropped),
-        initialDisplaySize: raw.initialDisplaySize ? { ...raw.initialDisplaySize } : null,
-        hueInfo: raw.hueInfo ? { ...raw.hueInfo } : null,
-        removeInfo: raw.removeInfo ? { ...raw.removeInfo } : null,
-        recolorInfo: raw.recolorInfo ? { ...raw.recolorInfo } : null,
-        mattingInfo: raw.mattingInfo ? { ...raw.mattingInfo } : null,
-        stereogramInfo: raw.stereogramInfo ? { ...raw.stereogramInfo } : null,
-        garbageMask
-      };
-      if (initialOriginalImg) plate.initialOriginalImg = initialOriginalImg;
-      return plate;
-    }))).filter(Boolean);
-
-    studio.plates = hydratedPlates;
-    studio.annotations = (data.annotations || []).map(a =>
-      studio.vector ? studio.vector.cloneAnnotation(a) : { ...a }
-    );
-    studio.zOrder = Array.isArray(data.zOrder) ? data.zOrder.map(z => ({ kind: z.kind, id: z.id })) : [];
-    studio.exportRect = data.exportRect ? { ...data.exportRect } : null;
-    studio.selectedId = null;
-    studio.selectedAnnId = null;
-    studio.activeKnotIdx = 0;
-
-    if (!options.preserveCamera) {
-      studio.zoom = typeof data.zoom === 'number' ? data.zoom : 1.0;
-      studio.panX = typeof data.panX === 'number' ? data.panX : 0;
-      studio.panY = typeof data.panY === 'number' ? data.panY : 0;
-      if (data.previewColor) {
-        studio.previewColor = data.previewColor;
-        if (studio.colorSwatchDot) studio.colorSwatchDot.style.background = data.previewColor;
-      }
-      if (data.previewBg) {
-        studio._setPreviewBg(data.previewBg, false);
-      }
+      studio._applyTransform();
+      studio._renderAll();
+      return true;
     }
-
-    studio._applyTransform();
-    studio._renderAll();
-    return true;
-  }
-
   scheduleSave(delayMs = 700) {
     if (this._destroyed || this._isRestoring || this.studio?.options?.disableSessionRestore) return;
     if (this._saveTimer) clearTimeout(this._saveTimer);
@@ -374,41 +375,46 @@ class StudioSessionStore {
   }
 
   async forgetEverything() {
-    const s = this.studio;
-    if (!s) return false;
-    if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
-      this._saveTimer = null;
+      const s = this.studio;
+      if (!s) return false;
+      if (this._saveTimer) {
+        clearTimeout(this._saveTimer);
+        this._saveTimer = null;
+      }
+      this._isRestoring = true;
+      try {
+        await StudioSessionStore._idbDelete(StudioSessionStore.SESSION_KEY);
+        if (typeof StudioPrefsStore !== 'undefined') {
+          StudioPrefsStore.clear('quoratoys_minimal_prefs_v1');
+          StudioPrefsStore.clear('quoratoys_page_slicer_v1');
+        } else {
+          try { localStorage.removeItem('quoratoys_minimal_prefs_v1'); localStorage.removeItem('quoratoys_page_slicer_v1'); } catch (e) {}
+        }
+        if (s._closePopover) s._closePopover();
+        s.pageSlicer?.close?.();
+        s.plates = [];
+        s.annotations = [];
+        s.zOrder = [];
+        s.exportRect = null;
+        s.selectedId = null;
+        s.selectedAnnId = null;
+        s.activeKnotIdx = 0;
+        s.history = [];
+        s.redoHistory = [];
+        s.zoom = 1.0;
+        s.panX = 0;
+        s.panY = 0;
+        s._initStudioPrefs();
+        s._setPreviewBg(s.previewBg, false);
+        s._syncHistoryButtons();
+        s._applyTransform();
+        s._renderAll();
+        s.showToast('🧹 Cleared local session & prefs — images never leave your device');
+        return true;
+      } finally {
+        this._isRestoring = false;
+      }
     }
-    this._isRestoring = true;
-    try {
-      await StudioSessionStore._idbDelete(StudioSessionStore.SESSION_KEY);
-      try { localStorage.removeItem('quoratoys_minimal_prefs_v1'); } catch (e) {}
-      if (s._closePopover) s._closePopover();
-      s.plates = [];
-      s.annotations = [];
-      s.zOrder = [];
-      s.exportRect = null;
-      s.selectedId = null;
-      s.selectedAnnId = null;
-      s.activeKnotIdx = 0;
-      s.history = [];
-      s.redoHistory = [];
-      s.zoom = 1.0;
-      s.panX = 0;
-      s.panY = 0;
-      s._initStudioPrefs();
-      s._setPreviewBg(s.previewBg, false);
-      s._syncHistoryButtons();
-      s._applyTransform();
-      s._renderAll();
-      s.showToast('🧹 Cleared local session & prefs — images never leave your device');
-      return true;
-    } finally {
-      this._isRestoring = false;
-    }
-  }
-
   destroy() {
     this._destroyed = true;
     if (this._saveTimer) {

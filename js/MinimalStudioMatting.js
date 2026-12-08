@@ -1027,138 +1027,138 @@ class MinimalStudioMatting {
         }
       });
     }
+
   _createLiveMaskEffectContext(plate, isMaskTarget, fullW, fullH, pw, ph, workProxyImgData) {
-    const kind = (isMaskTarget && plate._hueBaseData && plate._lastHueOutputCanvas && plate.img === plate._lastHueOutputCanvas)
-      ? (plate.recolorInfo ? 'recolor' : (plate.removeInfo?.mode === 'rgb' && plate.removeInfo.seedRgb ? 'removeRgb' : (plate.hueInfo ? 'hue' : null)))
-      : null;
-    if (!kind) return null;
+      const kind = (isMaskTarget && plate._hueBaseData && plate._lastHueOutputCanvas && plate.img === plate._lastHueOutputCanvas)
+        ? (plate.recolorInfo ? 'recolor' : (plate.removeInfo?.mode === 'rgb' && plate.removeInfo.seedRgb ? 'removeRgb' : (plate.hueInfo ? 'hue' : null)))
+        : null;
+      if (!kind) return null;
 
-    const bw = plate._hueBaseW || fullW, bh = plate._hueBaseH || fullH;
-    const eScale = Math.min(1, 440 / Math.max(bw, bh));
-    const ew = Math.max(1, Math.round(bw * eScale)), eh = Math.max(1, Math.round(bh * eScale)), eTotal = ew * eh;
-    const eSrc = new Uint8ClampedArray(eTotal * 4), maskMap = new Int32Array(eTotal), bData = plate._hueBaseData;
+      const bw = plate._hueBaseW || fullW, bh = plate._hueBaseH || fullH;
+      const eScale = Math.min(1, 440 / Math.max(bw, bh));
+      const ew = Math.max(1, Math.round(bw * eScale)), eh = Math.max(1, Math.round(bh * eScale)), eTotal = ew * eh;
+      const eSrc = new Uint8ClampedArray(eTotal * 4), maskMap = new Int32Array(eTotal), bData = plate._hueBaseData;
 
-    for (let ey = 0; ey < eh; ey++) {
-      const by = Math.min(bh - 1, Math.floor((ey / eh) * bh)), py = Math.min(ph - 1, Math.floor((ey / eh) * ph));
-      for (let ex = 0; ex < ew; ex++) {
-        const bx = Math.min(bw - 1, Math.floor((ex / ew) * bw)), px = Math.min(pw - 1, Math.floor((ex / pw) * pw));
-        const ei = ey * ew + ex, bi = (by * bw + bx) * 4, e4 = ei * 4;
-        eSrc[e4] = bData[bi]; eSrc[e4 + 1] = bData[bi + 1]; eSrc[e4 + 2] = bData[bi + 2]; eSrc[e4 + 3] = bData[bi + 3];
-        maskMap[ei] = (py * pw + px) * 4 + 3;
+      for (let ey = 0; ey < eh; ey++) {
+        const by = Math.min(bh - 1, Math.floor((ey / eh) * bh)), py = Math.min(ph - 1, Math.floor((ey / eh) * ph));
+        for (let ex = 0; ex < ew; ex++) {
+          const bx = Math.min(bw - 1, Math.floor((ex / ew) * bw)), px = Math.min(pw - 1, Math.floor((ex / ew) * pw));
+          const ei = ey * ew + ex, bi = (by * bw + bx) * 4, e4 = ei * 4;
+          eSrc[e4] = bData[bi]; eSrc[e4 + 1] = bData[bi + 1]; eSrc[e4 + 2] = bData[bi + 2]; eSrc[e4 + 3] = bData[bi + 3];
+          maskMap[ei] = (py * pw + px) * 4 + 3;
+        }
       }
-    }
 
-    let reached = null;
-    if (kind === 'removeRgb' && plate.removeInfo.connectedOnly !== false) {
-      reached = new Uint8Array(eTotal);
-      const q = new Int32Array(eTotal);
-      let head = 0, tail = 0;
-      const [sr, sg, sb] = plate.removeInfo.seedRgb;
-      const maxReachSq = Math.pow(Math.max((plate.removeInfo.tol ?? 36) * 0.45 + 4, (plate.removeInfo.tol ?? 36) + (plate.removeInfo.feather ?? 22)), 2);
-      const trySeed = (sx, sy) => {
-        if (sx < 0 || sx >= ew || sy < 0 || sy >= eh) return;
-        const p = sy * ew + sx;
-        if (reached[p]) return;
-        const i4 = p * 4;
-        if (eSrc[i4 + 3] < 10 || ((eSrc[i4] - sr) ** 2 + (eSrc[i4 + 1] - sg) ** 2 + (eSrc[i4 + 2] - sb) ** 2) <= maxReachSq) {
-          reached[p] = 1; q[tail++] = p;
+      let reached = null;
+      if (kind === 'removeRgb' && plate.removeInfo.connectedOnly !== false) {
+        reached = new Uint8Array(eTotal);
+        const q = new Int32Array(eTotal);
+        let head = 0, tail = 0;
+        const [sr, sg, sb] = plate.removeInfo.seedRgb;
+        const maxReachSq = Math.pow(Math.max((plate.removeInfo.tol ?? 36) * 0.45 + 4, (plate.removeInfo.tol ?? 36) + (plate.removeInfo.feather ?? 22)), 2);
+        const trySeed = (sx, sy) => {
+          if (sx < 0 || sx >= ew || sy < 0 || sy >= eh) return;
+          const p = sy * ew + sx;
+          if (reached[p]) return;
+          const i4 = p * 4;
+          if (eSrc[i4 + 3] < 10 || ((eSrc[i4] - sr) ** 2 + (eSrc[i4 + 1] - sg) ** 2 + (eSrc[i4 + 2] - sb) ** 2) <= maxReachSq) {
+            reached[p] = 1; q[tail++] = p;
+          }
+        };
+        if (plate.removeInfo.seedPt) trySeed(Math.floor((plate.removeInfo.seedPt[0] / bw) * ew), Math.floor((plate.removeInfo.seedPt[1] / bh) * eh));
+        else [[1, 1], [ew - 2, 1], [1, eh - 2], [ew - 2, eh - 2]].forEach(([cx, cy]) => trySeed(cx, cy));
+        while (head < tail) {
+          const cur = q[head++], cx = cur % ew, cy = (cur - cx) / ew;
+          if (cx > 0) trySeed(cx - 1, cy);
+          if (cx + 1 < ew) trySeed(cx + 1, cy);
+          if (cy > 0) trySeed(cx, cy - 1);
+          if (cy + 1 < eh) trySeed(cx, cy + 1);
+        }
+      }
+
+      let mediaEl = plate._liveMediaEl;
+      if (!(mediaEl instanceof HTMLCanvasElement)) {
+        mediaEl = document.createElement('canvas');
+        mediaEl.className = 'qms-plate-media';
+        if (plate._liveMediaEl?.parentElement) plate._liveMediaEl.parentElement.replaceChild(mediaEl, plate._liveMediaEl);
+        plate._liveMediaEl = mediaEl;
+      }
+      mediaEl.width = ew; mediaEl.height = eh;
+      const outCtx = mediaEl.getContext('2d'), outImg = outCtx.createImageData(ew, eh);
+      const invertMask = Boolean(plate.garbageMask?.invert);
+
+      return {
+        render: () => {
+          const out = outImg.data, mData = workProxyImgData.data;
+          if (kind === 'recolor') {
+            const { fromHue, targetColor, tol } = plate.recolorInfo;
+            const tRgb = this.parseRgbTuple(targetColor || 'rgb(0, 200, 255)');
+            const [tH, tS, tV, tDelta] = this.rgbToHsvTuple(tRgb[0], tRgb[1], tRgb[2]);
+            const softEdge = Math.max(6, (tol || 42) * 0.34), hardLimit = (tol || 42) - softEdge;
+            for (let i = 0; i < eTotal; i++) {
+              const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
+              if (a0 < 4) { out[idx + 3] = 0; continue; }
+              let mA = mData[maskMap[i]] / 255;
+              if (invertMask) mA = 1 - mA;
+              const allow = 1 - mA;
+              const [pxHue, pxSat, pxVal, delta] = this.rgbToHsvTuple(r, g, b);
+              let dH = Math.abs(pxHue - fromHue); if (dH > 180) dH = 360 - dH;
+              if (allow <= 0.004 || delta < 4 || dH >= (tol || 42)) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
+              const rawW = dH <= hardLimit ? 1.0 : Math.max(0, ((tol || 42) - dH) / softEdge);
+              const wt = rawW * rawW * (3 - 2 * rawW) * allow;
+              const [nr, ng, nb] = tDelta < 14
+                ? this.hsvToRgbTuple(pxHue, pxSat * 0.08, Math.max(0, Math.min(1, ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * (0.35 + 1.15 * tV))))
+                : this.hsvToRgbTuple(tH, Math.max(0, Math.min(1, pxSat * (0.28 + 0.72 * tS))), Math.max(0, Math.min(1, pxVal * (0.78 + 0.28 * tV))));
+              out[idx] = Math.round(r + (nr - r) * wt); out[idx + 1] = Math.round(g + (ng - g) * wt); out[idx + 2] = Math.round(b + (nb - b) * wt); out[idx + 3] = a0;
+            }
+          } else if (kind === 'removeRgb') {
+            const [sr, sg, sb] = plate.removeInfo.seedRgb;
+            const tol = plate.removeInfo.tol ?? 36, feather = plate.removeInfo.feather ?? 22;
+            const hardTol = Math.max(2, tol * 0.45), maxReach = Math.max(hardTol + 4, tol + feather), span = Math.max(1, maxReach - hardTol);
+            for (let i = 0; i < eTotal; i++) {
+              const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
+              if (a0 < 4) { out[idx + 3] = 0; continue; }
+              let mA = mData[maskMap[i]] / 255; if (invertMask) mA = 1 - mA;
+              const allow = 1 - mA, dist = Math.hypot(r - sr, g - sg, b - sb);
+              if (allow <= 0.004 || (reached && !reached[i]) || dist >= maxReach) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
+              let srRatio = dist <= hardTol ? 1.0 : (1 - (dist - hardTol) / span);
+              srRatio = srRatio * srRatio * (3 - 2 * srRatio) * allow;
+              const keepA = Math.max(0, Math.min(1, 1 - srRatio)), finalA = Math.round((a0 / 255) * keepA * 255);
+              if (finalA <= 6 || keepA <= 0.02) out[idx] = out[idx + 1] = out[idx + 2] = out[idx + 3] = 0;
+              else {
+                const oma = 1 - keepA, denom = Math.max(0.12, keepA);
+                out[idx] = Math.max(0, Math.min(255, Math.round((r - oma * sr) / denom)));
+                out[idx + 1] = Math.max(0, Math.min(255, Math.round((g - oma * sg) / denom)));
+                out[idx + 2] = Math.max(0, Math.min(255, Math.round((b - oma * sb) / denom)));
+                out[idx + 3] = finalA;
+              }
+            }
+          } else if (kind === 'hue' && plate.hueInfo) {
+            const hueDeg = plate.hueInfo.hue, tolDeg = plate.hueInfo.tolerance ?? 42;
+            const softEdge = Math.max(4, tolDeg * 0.28), hardLimit = tolDeg - softEdge;
+            for (let i = 0; i < eTotal; i++) {
+              const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
+              if (a0 < 4) { out[idx + 3] = 0; continue; }
+              let mA = mData[maskMap[i]] / 255; if (invertMask) mA = 1 - mA;
+              const allow = 1 - mA, [pxHue, , , delta] = this.rgbToHsvTuple(r, g, b);
+              let dH = Math.abs(pxHue - hueDeg); if (dH > 180) dH = 360 - dH;
+              if (allow <= 0.004 || delta < 2 || dH >= tolDeg) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
+              const wt = (dH <= hardLimit ? 1.0 : Math.max(0, (tolDeg - dH) / softEdge)) * allow;
+              const stripAlpha = Math.max(0, Math.min(1, 1 - wt * (delta / 255))), finalA = Math.round((a0 / 255) * stripAlpha * 255);
+              if (stripAlpha <= 0.004 || finalA === 0) out[idx] = out[idx + 1] = out[idx + 2] = out[idx + 3] = 0;
+              else {
+                const mn = Math.min(r, g, b);
+                out[idx] = Math.max(0, Math.min(255, Math.round((r - wt * (r - mn)) / stripAlpha)));
+                out[idx + 1] = Math.max(0, Math.min(255, Math.round((g - wt * (g - mn)) / stripAlpha)));
+                out[idx + 2] = Math.max(0, Math.min(255, Math.round((b - wt * (b - mn)) / stripAlpha)));
+                out[idx + 3] = finalA;
+              }
+            }
+          }
+          outCtx.putImageData(outImg, 0, 0);
         }
       };
-      if (plate.removeInfo.seedPt) trySeed(Math.floor((plate.removeInfo.seedPt[0] / bw) * ew), Math.floor((plate.removeInfo.seedPt[1] / bh) * eh));
-      else [[1, 1], [ew - 2, 1], [1, eh - 2], [ew - 2, eh - 2]].forEach(([cx, cy]) => trySeed(cx, cy));
-      while (head < tail) {
-        const cur = q[head++], cx = cur % ew, cy = (cur - cx) / ew;
-        if (cx > 0) trySeed(cx - 1, cy);
-        if (cx + 1 < ew) trySeed(cx + 1, cy);
-        if (cy > 0) trySeed(cx, cy - 1);
-        if (cy + 1 < eh) trySeed(cx, cy + 1);
-      }
     }
-
-    let mediaEl = plate._liveMediaEl;
-    if (!(mediaEl instanceof HTMLCanvasElement)) {
-      mediaEl = document.createElement('canvas');
-      mediaEl.className = 'qms-plate-media';
-      if (plate._liveMediaEl?.parentElement) plate._liveMediaEl.parentElement.replaceChild(mediaEl, plate._liveMediaEl);
-      plate._liveMediaEl = mediaEl;
-    }
-    mediaEl.width = ew; mediaEl.height = eh;
-    const outCtx = mediaEl.getContext('2d'), outImg = outCtx.createImageData(ew, eh);
-    const invertMask = Boolean(plate.garbageMask?.invert);
-
-    return {
-      render: () => {
-        const out = outImg.data, mData = workProxyImgData.data;
-        if (kind === 'recolor') {
-          const { fromHue, targetColor, tol } = plate.recolorInfo;
-          const tRgb = this.parseRgbTuple(targetColor || 'rgb(0, 200, 255)');
-          const [tH, tS, tV, tDelta] = this.rgbToHsvTuple(tRgb[0], tRgb[1], tRgb[2]);
-          const softEdge = Math.max(6, (tol || 42) * 0.34), hardLimit = (tol || 42) - softEdge;
-          for (let i = 0; i < eTotal; i++) {
-            const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
-            if (a0 < 4) { out[idx + 3] = 0; continue; }
-            let mA = mData[maskMap[i]] / 255;
-            if (invertMask) mA = 1 - mA;
-            const allow = 1 - mA;
-            const [pxHue, pxSat, pxVal, delta] = this.rgbToHsvTuple(r, g, b);
-            let dH = Math.abs(pxHue - fromHue); if (dH > 180) dH = 360 - dH;
-            if (allow <= 0.004 || delta < 4 || dH >= (tol || 42)) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
-            const rawW = dH <= hardLimit ? 1.0 : Math.max(0, ((tol || 42) - dH) / softEdge);
-            const wt = rawW * rawW * (3 - 2 * rawW) * allow;
-            const [nr, ng, nb] = tDelta < 14
-              ? this.hsvToRgbTuple(pxHue, pxSat * 0.08, Math.max(0, Math.min(1, ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * (0.35 + 1.15 * tV))))
-              : this.hsvToRgbTuple(tH, Math.max(0, Math.min(1, pxSat * (0.28 + 0.72 * tS))), Math.max(0, Math.min(1, pxVal * (0.78 + 0.28 * tV))));
-            out[idx] = Math.round(r + (nr - r) * wt); out[idx + 1] = Math.round(g + (ng - g) * wt); out[idx + 2] = Math.round(b + (nb - b) * wt); out[idx + 3] = a0;
-          }
-        } else if (kind === 'removeRgb') {
-          const [sr, sg, sb] = plate.removeInfo.seedRgb;
-          const tol = plate.removeInfo.tol ?? 36, feather = plate.removeInfo.feather ?? 22;
-          const hardTol = Math.max(2, tol * 0.45), maxReach = Math.max(hardTol + 4, tol + feather), span = Math.max(1, maxReach - hardTol);
-          for (let i = 0; i < eTotal; i++) {
-            const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
-            if (a0 < 4) { out[idx + 3] = 0; continue; }
-            let mA = mData[maskMap[i]] / 255; if (invertMask) mA = 1 - mA;
-            const allow = 1 - mA, dist = Math.hypot(r - sr, g - sg, b - sb);
-            if (allow <= 0.004 || (reached && !reached[i]) || dist >= maxReach) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
-            let srRatio = dist <= hardTol ? 1.0 : (1 - (dist - hardTol) / span);
-            srRatio = srRatio * srRatio * (3 - 2 * srRatio) * allow;
-            const keepA = Math.max(0, Math.min(1, 1 - srRatio)), finalA = Math.round((a0 / 255) * keepA * 255);
-            if (finalA <= 6 || keepA <= 0.02) out[idx] = out[idx + 1] = out[idx + 2] = out[idx + 3] = 0;
-            else {
-              const oma = 1 - keepA, denom = Math.max(0.12, keepA);
-              out[idx] = Math.max(0, Math.min(255, Math.round((r - oma * sr) / denom)));
-              out[idx + 1] = Math.max(0, Math.min(255, Math.round((g - oma * sg) / denom)));
-              out[idx + 2] = Math.max(0, Math.min(255, Math.round((b - oma * sb) / denom)));
-              out[idx + 3] = finalA;
-            }
-          }
-        } else if (kind === 'hue' && plate.hueInfo) {
-          const hueDeg = plate.hueInfo.hue, tolDeg = plate.hueInfo.tolerance ?? 42;
-          const softEdge = Math.max(4, tolDeg * 0.28), hardLimit = tolDeg - softEdge;
-          for (let i = 0; i < eTotal; i++) {
-            const idx = i * 4, r = eSrc[idx], g = eSrc[idx + 1], b = eSrc[idx + 2], a0 = eSrc[idx + 3];
-            if (a0 < 4) { out[idx + 3] = 0; continue; }
-            let mA = mData[maskMap[i]] / 255; if (invertMask) mA = 1 - mA;
-            const allow = 1 - mA, [pxHue, , , delta] = this.rgbToHsvTuple(r, g, b);
-            let dH = Math.abs(pxHue - hueDeg); if (dH > 180) dH = 360 - dH;
-            if (allow <= 0.004 || delta < 2 || dH >= tolDeg) { out[idx] = r; out[idx + 1] = g; out[idx + 2] = b; out[idx + 3] = a0; continue; }
-            const wt = (dH <= hardLimit ? 1.0 : Math.max(0, (tolDeg - dH) / softEdge)) * allow;
-            const stripAlpha = Math.max(0, Math.min(1, 1 - wt * (delta / 255))), finalA = Math.round((a0 / 255) * stripAlpha * 255);
-            if (stripAlpha <= 0.004 || finalA === 0) out[idx] = out[idx + 1] = out[idx + 2] = out[idx + 3] = 0;
-            else {
-              const mn = Math.min(r, g, b);
-              out[idx] = Math.max(0, Math.min(255, Math.round((r - wt * (r - mn)) / stripAlpha)));
-              out[idx + 1] = Math.max(0, Math.min(255, Math.round((g - wt * (g - mn)) / stripAlpha)));
-              out[idx + 2] = Math.max(0, Math.min(255, Math.round((b - wt * (b - mn)) / stripAlpha)));
-              out[idx + 3] = finalA;
-            }
-          }
-        }
-        outCtx.putImageData(outImg, 0, 0);
-      }
-    };
-  }
-
   updateBrushReticle(e) {
     const s = this.studio;
     if (!s._brushPlateId || !s.viewport || !e) { this.hideBrushReticle(); return; }
@@ -1557,45 +1557,58 @@ class MinimalStudioMatting {
   }
 
   renderRemoveStrip(bar, plate) {
-    const s = this.studio, info = plate.removeInfo || { mode: 'auto', tol: 36, feather: 22, connectedOnly: true };
-    const isHue = info.mode === 'hue';
-    bar.appendChild(s._elSeg([['auto', '✨ Auto'], ['rgb', '🎯 Color'], ['hue', '🌈 Hue']], info.mode || 'auto', (m) => {
-      info.mode = m; plate.removeInfo = info;
-      if (m === 'rgb' && info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, info.tol, info.feather, info.connectedOnly, false);
-      else if (m === 'hue' && info.hue !== undefined) this.applyHueToAlpha(plate, info.hue, info.tol, null, false);
-      else s._renderContextualDrawBar();
-    }));
-    bar.appendChild(makeElement('button', { className: 'qms-btn', style: { padding: '3px 9px', fontSize: '10.5px', color: '#00e676' }, onclick: () => this.applyAutoCornersRemove(plate) }, '⚡ Auto Corners'));
-    bar.appendChild(makeElement('button', { className: 'qms-btn', style: { padding: '3px 9px', fontSize: '10.5px', color: '#ffd700' }, onclick: () => { s._pickMode = 'remove'; s._pickPlateId = plate.id; s._renderAll(); } }, '🎯 Pick'));
+      const s = this.studio, info = plate.removeInfo || { mode: 'auto', tol: 36, feather: 22, connectedOnly: true };
+      const isHue = info.mode === 'hue';
+      bar.appendChild(s._elSeg([['auto', '✨ Auto'], ['rgb', '🎯 Color'], ['hue', '🌈 Hue']], info.mode || 'auto', (m) => {
+        info.mode = m; plate.removeInfo = info;
+        if (m === 'rgb' && info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, info.tol, info.feather, info.connectedOnly, false);
+        else if (m === 'hue' && info.hue !== undefined) this.applyHueToAlpha(plate, info.hue, info.tol, null, false);
+        else s._renderContextualDrawBar();
+      }));
 
-    const tolSlider = s._elSlider('Range', 6, 120, 2, isHue ? (plate.hueInfo?.tolerance || info.tol) : info.tol, (v) => `${Math.round(v)}`, (v) => {
-      info.tol = v;
-      if (isHue && info.hue !== undefined) { plate.hueInfo = { hue: info.hue, tolerance: v }; this.applyHueToAlpha(plate, info.hue, v, null, false); }
-      else if (info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, v, info.feather, info.connectedOnly, false);
-    }, '#00e676', '72px');
-    let preSnap = null;
-    tolSlider.input.addEventListener('mousedown', () => { preSnap = s._captureSnapshot('Adjust Remove Range'); });
-    tolSlider.input.addEventListener('change', () => { if (preSnap) { s._commitSnapshot(preSnap); preSnap = null; } });
-    bar.appendChild(tolSlider.el);
+      if (!isHue) {
+        bar.appendChild(s._elSeg([
+          ['connected', '🔗 Contiguous', 'Only remove pixels connected to your click (keeps interior white safe)'],
+          ['global', '🌐 Everywhere', 'Remove matching color anywhere in the image (clears enclosed islands)']
+        ], info.connectedOnly === false ? 'global' : 'connected', (scope) => {
+          s._pushHistory('Toggle Remove Scope');
+          info.connectedOnly = scope !== 'global';
+          plate.removeInfo = info;
+          if (info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, info.tol, info.feather, info.connectedOnly, false);
+          else s._renderContextualDrawBar();
+        }));
+      }
 
-    if (!isHue) {
-      const fSlider = s._elSlider('Soft', 0, 80, 2, info.feather ?? 22, (v) => `${Math.round(v)}`, (v) => {
-        info.feather = v;
-        if (info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, info.tol, v, info.connectedOnly, false);
-      }, '#38bdf8', '58px');
-      let fSnap = null;
-      fSlider.input.addEventListener('mousedown', () => { fSnap = s._captureSnapshot('Adjust Remove Softness'); });
-      fSlider.input.addEventListener('change', () => { if (fSnap) { s._commitSnapshot(fSnap); fSnap = null; } });
-      bar.appendChild(fSlider.el);
+      bar.appendChild(makeElement('button', { className: 'qms-btn', style: { padding: '3px 9px', fontSize: '10.5px', color: '#00e676' }, onclick: () => this.applyAutoCornersRemove(plate) }, '⚡ Auto Corners'));
+      bar.appendChild(makeElement('button', { className: 'qms-btn', style: { padding: '3px 9px', fontSize: '10.5px', color: '#ffd700' }, onclick: () => { s._pickMode = 'remove'; s._pickPlateId = plate.id; s._renderAll(); } }, '🎯 Pick'));
+
+      const tolSlider = s._elSlider('Range', 6, 120, 2, isHue ? (plate.hueInfo?.tolerance || info.tol) : info.tol, (v) => `${Math.round(v)}`, (v) => {
+        info.tol = v;
+        if (isHue && info.hue !== undefined) { plate.hueInfo = { hue: info.hue, tolerance: v }; this.applyHueToAlpha(plate, info.hue, v, null, false); }
+        else if (info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, v, info.feather, info.connectedOnly, false);
+      }, '#00e676', '72px');
+      let preSnap = null;
+      tolSlider.input.addEventListener('pointerdown', () => { preSnap = s._captureSnapshot('Adjust Remove Range'); });
+      tolSlider.input.addEventListener('change', () => { if (preSnap) { s._commitSnapshot(preSnap); preSnap = null; } });
+      bar.appendChild(tolSlider.el);
+
+      if (!isHue) {
+        const fSlider = s._elSlider('Soft', 0, 80, 2, info.feather ?? 22, (v) => `${Math.round(v)}`, (v) => {
+          info.feather = v;
+          if (info.seedRgb) this.applyColorKeyToAlpha(plate, info.seedPt, info.seedRgb, info.tol, v, info.connectedOnly, false);
+        }, '#38bdf8', '58px');
+        let fSnap = null;
+        fSlider.input.addEventListener('pointerdown', () => { fSnap = s._captureSnapshot('Adjust Remove Softness'); });
+        fSlider.input.addEventListener('change', () => { if (fSnap) { s._commitSnapshot(fSnap); fSnap = null; } });
+        bar.appendChild(fSlider.el);
+      }
+
+      bar.append(
+        makeElement('button', { className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#f472b6' }, onclick: () => { s.prefs.brushTarget = 'mask'; s._saveStudioPrefs(); this.handleSoftBrushButtonClick(plate); } }, '🎭 Protect'),
+        makeElement('button', { className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#fbbf24' }, onclick: () => { s.prefs.brushTarget = 'image'; s._saveStudioPrefs(); this.handleSoftBrushButtonClick(plate); } }, '🧹 Touch up [B]'),
+        makeElement('button', { className: 'qms-btn primary', style: { padding: '3px 10px', fontSize: '11px' }, onclick: () => s._closePopover() }, '✓ Done [Esc]')
+      );
     }
-
-    bar.append(
-      makeElement('button', { className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#f472b6' }, onclick: () => { s.prefs.brushTarget = 'mask'; s._saveStudioPrefs(); this.handleSoftBrushButtonClick(plate); } }, '🎭 Protect'),
-      makeElement('button', { className: 'qms-btn', style: { padding: '3px 8px', fontSize: '10.5px', color: '#fbbf24' }, onclick: () => { s.prefs.brushTarget = 'image'; s._saveStudioPrefs(); this.handleSoftBrushButtonClick(plate); } }, '🧹 Touch up [B]'),
-      makeElement('button', { className: 'qms-btn primary', style: { padding: '3px 10px', fontSize: '11px' }, onclick: () => s._closePopover() }, '✓ Done [Esc]')
-    );
-  }
-
   renderRecolorStrip(bar, plate) {
     const s = this.studio, info = plate.recolorInfo || { fromHue: 0, targetColor: 'rgb(0, 205, 255)', tol: 42 };
     const swatchBtn = makeElement('button', { className: 'qms-btn qms-recolor-swatch-btn', style: { padding: '3px 9px', fontSize: '11px' }, onclick: (e) => { e.stopPropagation(); this.openRecolorColorPicker(plate, swatchBtn); } }, [

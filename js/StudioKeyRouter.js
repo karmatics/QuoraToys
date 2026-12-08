@@ -124,54 +124,55 @@ class StudioKeyRouter {
   }
 
   handleKeyDown(e) {
-        if (this.studio && !this.studio.rootEl?.isConnected) return;
-        if (this._isExternallyPaused()) return;
-        if (this._isBlockedTarget(e.target)) return;
+          if (this.studio && !this.studio.rootEl?.isConnected) return;
+          if (this._isExternallyPaused()) return;
+          if (this._isBlockedTarget(e.target)) return;
 
-        const s = this.studio;
-        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          const selAnn = s?._getSelectedAnnotation?.();
-          if (selAnn?.type === 'curve' && !selAnn._isEditingText) {
-            e.preventDefault();
-            e.stopPropagation();
-            s._armedNoteCurveId = null;
-            s.vector.openInlineTextEditor(selAnn, s.vector.getCurveTextAnchorInfo(selAnn).anchorPt, null);
+          const s = this.studio;
+          if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const selAnn = s?._getSelectedAnnotation?.();
+            if (selAnn?.type === 'curve' && !selAnn._isEditingText) {
+              e.preventDefault();
+              e.stopPropagation();
+              s._armedNoteCurveId = null;
+              s.vector.openInlineTextEditor(selAnn, s.vector.getCurveTextAnchorInfo(selAnn).anchorPt, null);
+              return;
+            }
+            if (selAnn?.type === 'text_badge' && !selAnn._isEditingText) {
+              e.preventDefault();
+              e.stopPropagation();
+              s.vector.openInlineTextEditor(selAnn, [selAnn.x, selAnn.y], null);
+              return;
+            }
+          }
+
+          const combo = StudioKeyRouter.eventToCombo(e);
+          if (!combo) return;
+
+          const matched = this.commands.find(cmd =>
+            cmd.combos.includes(combo) && (!cmd.when || cmd.when(this.studio, e))
+          );
+          if (!matched) return;
+
+          e.preventDefault();
+          if (s?.options?.isolateKeys) e.stopPropagation();
+          if (e.repeat && matched.holdVerb) return;
+
+          if (matched.holdVerb) {
+            if (this._activeHold?.cmd?.id === matched.id) return;
+            this.cancelHold();
+            this._activeHold = {
+              combo,
+              cmd: matched,
+              downAt: performance.now(),
+              didAct: false
+            };
+            matched.onBorrow?.(this.studio, e);
             return;
           }
-          if (selAnn?.type === 'text_badge' && !selAnn._isEditingText) {
-            e.preventDefault();
-            e.stopPropagation();
-            s.vector.openInlineTextEditor(selAnn, [selAnn.x, selAnn.y], null);
-            return;
-          }
+
+          matched.run?.(this.studio, e);
         }
-
-        const combo = StudioKeyRouter.eventToCombo(e);
-        if (!combo) return;
-
-        const matched = this.commands.find(cmd =>
-          cmd.combos.includes(combo) && (!cmd.when || cmd.when(this.studio, e))
-        );
-        if (!matched) return;
-
-        e.preventDefault();
-        if (e.repeat && matched.holdVerb) return;
-
-        if (matched.holdVerb) {
-          if (this._activeHold?.cmd?.id === matched.id) return;
-          this.cancelHold();
-          this._activeHold = {
-            combo,
-            cmd: matched,
-            downAt: performance.now(),
-            didAct: false
-          };
-          matched.onBorrow?.(this.studio, e);
-          return;
-        }
-
-        matched.run?.(this.studio, e);
-      }
   handleKeyUp(e) {
     if (!this._activeHold) return;
     const hold = this._activeHold;
