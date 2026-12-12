@@ -1,7 +1,7 @@
 {
   "name": "QuoraToys",
-  "version": "3.0.0",
-  "description": "QuoraToys: Clean Studio, dual-background & hue-to-alpha matting, kinetic vector annotations, living documentation, and Spot-the-Difference",
+  "version": "3.1.0",
+  "description": "QuoraToys: Clean Studio, Dual-BG Sprite Atlas Lab, matting, kinetic vector annotations, living documentation, and Spot-the-Difference",
   "type": "luno-web-app",
   "mainClass": "QuoraToysApp",
   "entrypoint": {
@@ -19,6 +19,7 @@
     "js/MinimalStudioVector.js",
     "js/MinimalStudioLayersExport.js",
     "js/MinimalStudioPageSlicer.js",
+    "js/MinimalStudioAtlasLab.js",
     "js/QuoraMinimalStudio.js",
     "js/QuoraToys.js",
     "js/QuoraToysContent.js",
@@ -35,6 +36,7 @@
     "DocumentReader.js",
     "SidePanel.js",
     "AppColorUtils.js",
+    "SpriteAtlasKit.js",
     "curve/GeometryUtils.js",
     "curve/BezierVertex.js",
     "curve/UpdateControlPoints.js",

@@ -468,11 +468,11 @@ class QuoraUxPlanContent {
     }
 
   static p_ux_step9_extension() {
-      return [
-        "**Step 9 (New Horizon — In-Page Chrome & Firefox Extension):** Package the studio so it runs **directly over Quora and any webpage** without leaving the tab. An extension solves cross-origin canvas tainting (`qph.cf2.quoracdn.net`) via background `fetch()`, shares preferences across every site via `chrome.storage.sync`, isolates UI inside a Shadow DOM overlay, and copies finished PNGs straight to the clipboard for instant `Ctrl+V` pasting into Quora answers and comments."
-      ];
-    }
-
+        return [
+          "**Step 9 (Active — Dual-BG Sprite Atlas Lab + `QuoraToysExtension` Swiss Army Knife):** `QuoraMinimalStudio` now includes `MinimalStudioAtlasLab` backed by the shared `Library/SpriteAtlasKit.js` (flexible mixed-size regions, Pass 1 & Pass 2 Dual-BG Gemini prompts, auto-aligned Dual-BG knockout, live sliced sprite inspector, batch disk export, and `BroadcastChannel` live push back to host apps like `GameTheoryStory`).",
+          "Alongside it, `QuoraToysExtension` now ships `QuoraBridge.js` (`WindowMessenger` `MVC_IPC_1.0` `postMessage` bridge): Luno and LLM `RUN: CLIENT` scripts can safely walk dynamic React DOMs, track mutations, inspect Aardvark's selection across the wire, copy compact site-structure JSON, perform human-in-the-loop text insertion into Quora/AI Studio inputs, and plug straight into `DictationLab`."
+        ];
+      }
   static sidebar_ux_extension_plan() {
       return [
         QuoraUxPlanContent._b(

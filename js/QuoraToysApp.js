@@ -7,33 +7,35 @@ class QuoraToysApp {
   }
 
   async run(env) {
-          if (this.rootElement) this.destroy();
+            if (this.rootElement) this.destroy();
 
-          if (!env || !env.container) {
-            throw new Error('[QuoraToysApp] run() requires an environment object with a valid container.');
+            if (!env || !env.container) {
+              throw new Error('[QuoraToysApp] run() requires an environment object with a valid container.');
+            }
+
+            if (typeof DomBasics !== 'undefined' && typeof DomBasics.run === 'function') {
+              DomBasics.run();
+            }
+
+            this.env = env;
+            this.rootElement = env.container;
+            this.viewMode = 'app';
+            this.activePageId = 'studio';
+            globalThis._quoraToysAppInstance = this;
+
+            const hash = (window.location.hash || '').replace(/^#\/?/, '').split('/')[0];
+            const docHashes = ['studio', 'bookmarklet', 'extension', 'archiver', 'vision', 'architecture', 'annotation', 'uxplan', 'docs'];
+            if (hash && docHashes.includes(hash)) {
+              await this.openDocsView(hash === 'docs' ? 'studio' : hash);
+            } else {
+              this.openAppView();
+              if (hash === 'atlas') {
+                setTimeout(() => QuoraMinimalStudio.activeInstance?.atlasLab?.open({ autoloadHandoff: true }), 100);
+              }
+            }
+
+            return this;
           }
-
-          if (typeof DomBasics !== 'undefined' && typeof DomBasics.run === 'function') {
-            DomBasics.run();
-          }
-
-          this.env = env;
-          this.rootElement = env.container;
-          this.viewMode = 'app';
-          this.activePageId = 'studio';
-          globalThis._quoraToysAppInstance = this;
-
-          const hash = (window.location.hash || '').replace(/^#\/?/, '').split('/')[0];
-          const docHashes = ['studio', 'bookmarklet', 'extension', 'archiver', 'vision', 'architecture', 'annotation', 'uxplan', 'docs'];
-          if (hash && docHashes.includes(hash)) {
-            await this.openDocsView(hash === 'docs' ? 'studio' : hash);
-          } else {
-            this.openAppView();
-          }
-
-          return this;
-        }
-
   _buildSidePanel(pages) {
         if (!this.sidePanel) return;
 
